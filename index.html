@@ -1,0 +1,2154 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<title>余烬：最后十四天</title>
+<style>
+  :root{
+    --bg:#0b0b0b; --panel:#141414; --line:#262626;
+    --ink:#d9d5cd; --muted:#6f6a61; --accent:#c05a2e; --accent-dim:#7d3a1e;
+    --hp:#b0433a; --mind:#6b7a6b; --inf:#7d4b8a; --warn:#c0523f; --ok:#8a9a72;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%; overflow:hidden}
+  body{
+    background:radial-gradient(circle at 50% 0%, #171310 0%, #080808 60%);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    color:var(--ink); display:flex; align-items:center; justify-content:center;
+    min-height:100vh; min-height:100dvh;
+  }
+  #phone{
+    position:relative; width:min(430px,100vw); height:min(900px,100dvh);
+    background:var(--panel); overflow:hidden; flex:0 0 auto;
+    border-radius:26px; box-shadow:0 40px 120px rgba(0,0,0,.85), 0 0 0 1px #222;
+  }
+  @media (max-width:480px){ #phone{border-radius:0; box-shadow:none} }
+  #screen{
+    position:absolute; inset:0; display:flex; flex-direction:column;
+    padding:24px 22px calc(18px + env(safe-area-inset-bottom));
+    overflow-y:auto; overflow-x:hidden; scrollbar-width:none;
+  }
+  #screen::-webkit-scrollbar{display:none}
+  #screen.in{animation:fade .34s ease}
+  @keyframes fade{from{opacity:0; transform:translateY(5px)}to{opacity:1;transform:none}}
+  body.dev #screen{animation:none!important; opacity:1!important; transform:none!important}
+  body.dev *{transition:none!important; animation:none!important}
+
+  .p{font-size:15.5px; line-height:1.95; color:#cfcac1; margin:0 0 15px; letter-spacing:.01em}
+  .muted{color:var(--muted)}
+  .sm{font-size:13px; line-height:1.7}
+  .h1{font-size:26px; font-weight:600; letter-spacing:.05em; margin:0 0 10px; line-height:1.45}
+  .h2{font-size:18px; font-weight:600; letter-spacing:.04em; margin:0 0 12px}
+  .label{font-size:11px; letter-spacing:.2em; color:var(--muted)}
+  .serif{font-family:Georgia,"Songti SC","SimSun",serif}
+  .center{text-align:center}
+  .grow{flex:1}
+  .row{display:flex; gap:10px; align-items:center}
+  .divider{height:1px; background:var(--line); margin:16px 0}
+
+  .btn{
+    display:block; width:100%; padding:15px; margin-top:12px;
+    background:transparent; border:1px solid var(--accent-dim); color:var(--accent);
+    font-size:15px; letter-spacing:.14em; border-radius:2px; cursor:pointer;
+    font-family:inherit; transition:.18s;
+  }
+  .btn:active{background:rgba(192,90,46,.12)}
+  .btn.ghost{border-color:#2e2e2e; color:var(--muted); letter-spacing:.1em}
+  .btn.ghost:active{background:#1a1a1a}
+  .btn:disabled{opacity:.28; cursor:not-allowed}
+
+  .choice{
+    display:block; width:100%; text-align:left; padding:13px 15px; margin-bottom:8px;
+    background:#181818; border:1px solid #262626; border-left:2px solid #3a3a3a;
+    color:var(--ink); font-size:14.5px; line-height:1.6; border-radius:2px;
+    cursor:pointer; font-family:inherit; transition:.16s;
+  }
+  .choice:active{border-left-color:var(--accent); background:#1d1a18}
+  .choice .sub{display:block; font-size:12px; color:var(--muted); margin-top:4px; letter-spacing:.03em}
+  .choice .chk{float:right; font-size:11px; color:var(--accent); opacity:.85; letter-spacing:.04em; margin-top:2px}
+  .choice.locked{opacity:.4; border-left-color:#333; cursor:not-allowed}
+  .choice.locked .chk{color:#7a6a5f}
+
+  /* HUD */
+  .hud{display:flex; justify-content:space-between; align-items:baseline; font-size:11.5px;
+       letter-spacing:.06em; color:var(--muted); border-bottom:1px solid var(--line); padding-bottom:8px; margin-bottom:12px}
+  .hud b{color:#b9b3a9; font-weight:500}
+
+  /* 资源账本 */
+  .ledger{display:flex; gap:8px; margin-bottom:14px}
+  .lg{flex:1; background:#171717; border:1px solid #232323; border-radius:3px; padding:8px 9px}
+  .lg .k{font-size:10.5px; color:var(--muted); letter-spacing:.12em; margin-bottom:3px}
+  .lg .v{font-size:17px; font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:.02em}
+  .lg .v small{font-size:11px; font-weight:400; color:var(--muted); margin-left:2px}
+  .lg.short{border-color:#4a2a22; background:#1b1411}
+  .lg.short .v{color:var(--warn)}
+  .lg.short .k{color:#8a5a48}
+  .lg.crit{border-color:#6b2f24; background:#1e1210; animation:pulse 1.8s ease-in-out infinite}
+  .lg.crit .v{color:#d4614a}
+  @keyframes pulse{0%,100%{background:#1e1210}50%{background:#26140f}}
+
+  .bars{margin-bottom:10px}
+  .bar{display:flex; align-items:center; gap:9px; margin-bottom:6px}
+  .bar .n{width:28px; font-size:11px; color:var(--muted); letter-spacing:.04em}
+  .track{flex:1; display:block; height:3px; background:#232323; border-radius:2px; overflow:hidden}
+  .fill{display:block; height:100%; border-radius:2px; transition:width .6s cubic-bezier(.2,.8,.3,1)}
+  .bar .v{width:30px; text-align:right; font-size:11px; color:#8d8880; font-variant-numeric:tabular-nums}
+  .low .v{color:var(--warn)}
+
+  .inv{font-size:11.5px; color:#6f6a61; letter-spacing:.03em; border-top:1px dashed #242424;
+       padding-top:8px; margin-bottom:12px; line-height:1.7}
+  .medlink{color:var(--accent); border-bottom:1px solid var(--accent-dim); cursor:pointer;
+           margin-left:8px; letter-spacing:.06em}
+
+  /* 盘算 */
+  .reckon{border-left:2px solid var(--accent-dim); padding:8px 0 8px 11px; margin:0 0 14px;
+          font-size:13.5px; line-height:1.75; color:#b9a08e; letter-spacing:.02em}
+  .reckon b{color:var(--warn); font-weight:600}
+
+  .cardlist{margin-top:auto}
+  .act{
+    display:block; width:100%; text-align:left; padding:14px 15px; margin-bottom:8px;
+    background:linear-gradient(180deg,#181818,#151515); border:1px solid #272727;
+    color:var(--ink); border-radius:3px; cursor:pointer; font-family:inherit;
+    transition:.16s; position:relative;
+  }
+  .act:active{background:#1e1b19; border-color:#3a332e}
+  .act .t{font-size:15px; letter-spacing:.03em}
+  .act .s{font-size:11.5px; color:var(--muted); margin-top:4px; letter-spacing:.05em}
+  .act .arrow{position:absolute; right:14px; top:50%; transform:translateY(-50%); color:#3d3d3d; font-size:13px}
+
+  .delta{display:flex; flex-wrap:wrap; gap:6px; margin:12px 0 4px}
+  .tag{font-size:11.5px; padding:4px 9px; border:1px solid #2c2c2c; color:#8d8880; letter-spacing:.04em; border-radius:2px}
+  .tag.up{color:#9c8552; border-color:#3a3326}
+  .tag.down{color:#a8543f; border-color:#3a2723}
+
+  .chapter{font-size:11px; letter-spacing:.28em; color:var(--accent); margin-bottom:16px}
+
+  /* 事件道具栏 */
+  .usebar{border-top:1px solid #232323; padding-top:10px; margin-top:4px}
+  .usebar .lb{font-size:10.5px; color:var(--muted); letter-spacing:.14em; margin-bottom:7px}
+  .usebar .items{display:flex; gap:7px; flex-wrap:wrap}
+  .uitem{padding:7px 11px; border:1px solid #33302c; background:#1a1715; color:#c0b4a6;
+         font-size:12px; border-radius:2px; cursor:pointer; font-family:inherit; letter-spacing:.02em}
+  .uitem:active{background:#241d18; border-color:var(--accent-dim)}
+  .uitem.none{opacity:.32; cursor:not-allowed; border-color:#262626}
+
+  .quote{font-family:Georgia,"Songti SC",serif; font-size:16px; line-height:1.9; color:#ded8cb}
+  .stamp{border:1px solid var(--accent-dim); color:var(--accent); display:inline-block;
+         padding:5px 12px; font-size:11.5px; letter-spacing:.18em; border-radius:2px}
+  canvas#cardimg{width:100%; max-width:340px; display:block; margin:12px auto; border-radius:3px; box-shadow:0 20px 60px rgba(0,0,0,.6)}
+  .toast{position:absolute; left:50%; bottom:70px; transform:translateX(-50%);
+         background:#1f1b18; border:1px solid #3a2e26; color:#c9a189; padding:9px 16px;
+         font-size:12.5px; letter-spacing:.08em; border-radius:2px; opacity:0; transition:.3s; pointer-events:none; z-index:99}
+  .toast.on{opacity:1}
+
+  /* 商店数量 */
+  .shoprow{display:flex; align-items:center; justify-content:space-between; padding:8px 10px;
+           margin-bottom:6px; border:1px solid #222; border-radius:2px; background:#161616}
+  .shoprow.on{background:#1c1917; border-color:#3a2e26}
+  .shoprow .info{flex:1; min-width:0}
+  .shoprow .nm{font-size:14px}
+  .shoprow .nm .cnt{color:var(--accent); margin-left:4px}
+  .shoprow .ds{font-size:11.5px; color:var(--muted); margin-top:2px}
+  .shoprow .pr{text-align:right; font-size:11.5px; color:#8d8880; min-width:62px; margin-right:8px; line-height:1.5}
+  .stepper{display:flex; align-items:center; gap:0; border:1px solid #2e2e2e; border-radius:2px; overflow:hidden}
+  .stepper button{width:28px; height:28px; background:#1b1b1b; border:0; color:#9a948b;
+                  font-size:15px; cursor:pointer; font-family:inherit; line-height:1}
+  .stepper button:active{background:#262220; color:var(--accent)}
+  .stepper .q{width:26px; text-align:center; font-size:12.5px; color:#d9d5cd; font-variant-numeric:tabular-nums}
+  .shoplist{flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch}
+</style>
+</head>
+<body>
+<div id="phone"><div id="screen"></div><div class="toast" id="toast"></div></div>
+
+<script>
+/* ============================================================
+   余烬：最后十四天 — 原型 v0.2
+   数值改为「天数制」：食物/水 直接以「还能撑几天」显示
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const clamp = (v,a=0,b=100) => Math.max(a, Math.min(b, v));
+const rnd = n => Math.floor(Math.random()*n);
+const chance = p => Math.random() < p;
+const pick = a => a[rnd(a.length)];
+const sign = n => n>0 ? '+'+n : ''+n;
+const money = n => '$' + n.toLocaleString('en-US');
+
+const END_DAY = 14;
+
+/* ---------- 身份 ---------- */
+const IDENTITIES = [
+  {id:'medic', name:'退伍军医', line:'“我见过太多人死在等药的路上。”',
+   perk:'治疗 +50% · 感染增速 -30%', mods:{heal:1.5, infect:0.7}},
+  {id:'fire', name:'消防员', line:'“门是我撞开的，也是我守的。”',
+   perk:'据点防御 +2', mods:{defense:2}},
+  {id:'radio', name:'通信工程师', line:'“我知道外面还在说话。”',
+   perk:'每日预知明日事件', mods:{hint:true}},
+  {id:'clerk', name:'便利店店长', line:'“我算得清每一罐头的账。”',
+   perk:'食物收益 +30%', mods:{food:1.3}},
+  {id:'courier', name:'快递员', line:'“这座城市每条路我都跑过。”',
+   perk:'每日多一个行动选择', mods:{extraCard:true}},
+];
+
+/* ---------- 物资 ---------- */
+const ITEMS = [
+  {id:'ration',  name:'压缩口粮', price:60,  kg:0.24, desc:'饱食 +100（约 2 天）'},
+  {id:'water',   name:'瓶装水',   price:12,  kg:1.5,  desc:'口渴 +100（约 2 天）'},
+  {id:'sleepbag',name:'睡袋',     price:450, kg:3.5,  desc:'失温减半 · 省燃料'},
+  {id:'medkit',  name:'急救包',   price:260, kg:0.8,  desc:'伤口 -1 · 感染 -35 · 可随时用'},
+  {id:'antibiotic',name:'抗生素', price:140, kg:0.05, desc:'感染 -45 · 可随时用'},
+  {id:'axe',     name:'消防斧',   price:150, kg:3.5,  desc:'火力 +2 · 可破门/撬锁'},
+  {id:'pistol',  name:'手枪 + 6 发', price:900, kg:1.2, desc:'火力最强 · 可举枪对峙'},
+  {id:'radio',   name:'收音机',   price:200, kg:0.4,  desc:'监听 · 有概率预知明天出事'},
+  {id:'fuel',    name:'汽油（升）', price:12, kg:0.75, desc:'取暖 · 每夜 2L（有睡袋 1L）'},
+  {id:'whisky',  name:'威士忌',   price:40,  kg:0.75, desc:'交易 · 事件中可用'},
+  {id:'mask',    name:'防毒面具', price:380, kg:0.9,  desc:'带面具过灰雾 · 隔离区 · 急诊室'},
+  {id:'rope',    name:'绳索',     price:50,  kg:1.5,  desc:'垂降 · 减少物资损失'},
+  
+];
+const ITEM_NAME = {ration:'口粮',water:'水',sleepbag:'睡袋',medkit:'急救包',antibiotic:'抗生素',axe:'斧',
+  pistol:'手枪',radio:'收音机',fuel:'汽油',whisky:'威士忌',mask:'面具',rope:'绳索'};
+
+const WEATHER = [
+  {name:'阴',     temp:5,  w:3},
+  {name:'小雨',   temp:4,  w:3},
+  {name:'雨夹雪', temp:0,  w:3},
+  {name:'大雪',   temp:-6, w:3},
+  {name:'寒潮',   temp:-10,w:1},
+  {name:'晴',     temp:7,  w:2},
+  {name:'大雾',   temp:3,  w:1},
+];
+const PLACES = ['苏荷区','下东区','布鲁克林','市政厅','17 号码头'];
+const PLACE_DAY = [0,0,0,1,1,1,2,2,2,3,3,3,4,4];
+
+const CARD_POOL = [
+  {id:'scav_shop',   t:'搜刮：便利店', s:'食物 + 水'},
+  {id:'scav_pharm',  t:'搜刮：药店',   s:'药品 · 有风险'},
+  {id:'scav_police', t:'搜刮：警局',   s:'武器 · 高风险'},
+  {id:'rest',        t:'休息',         s:'生命 +8 · 精神 +20'},
+  {id:'fortify',     t:'加固据点',     s:'防御 +2'},
+  {id:'treat',       t:'治疗',         s:'感染 · 伤口'},
+  {id:'listen',      t:'无线电监听',   s:'情报', need:'radio'},
+  {id:'trade',       t:'交易',         s:'威士忌换补给'},
+];
+
+/* ---------- 状态 ---------- */
+let S = {};
+function newState(){
+  S = {
+    city:'纽约', identity:null, day:1,
+    hp:100, sanity:100, infection:0, humanity:0,
+    hunger:50, thirst:50,            // 饱食 / 口渴（0-100）
+    defense:3, progress:0,
+    items:{}, wound:0, flags:{},
+    phase:'', weather:null, cards:[], hint:'',
+    lastLog:'', quotePool:[], history:[], used:[]
+  };
+}
+newState();
+
+function screen(html){
+  const s=$('screen'); s.innerHTML=html; s.scrollTop=0;
+  s.classList.remove('in'); void s.offsetWidth; s.classList.add('in');
+}
+function toast(msg){
+  const t=$('toast'); t.textContent=msg; t.classList.add('on');
+  clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('on'),1700);
+}
+
+/* ============================================================
+   开场
+   ============================================================ */
+const INTRO = [
+  {k:'第 0 天', t:'纽约断电的第三天。',
+   p:'手机在四十一小时前变成一块砖。地铁停运，桥封了。\n广播里只剩一句话，循环播放，像一台坏掉的机器。'},
+  {k:'唯一的好消息', t:'最后一班撤离船。',
+   p:'第 14 天，曼哈顿南端，17 号码头。\n你还有一个背包、一千八百美元，和二十公斤的负重。'},
+  {k:'你叫不出这条街的名字', t:'你只知道，往南走。',
+   p:'往南，是海。\n海那边，是家。'},
+];
+function intro(i){
+  if(i >= INTRO.length){ return cityScreen(); }
+  const d = INTRO[i];
+  screen(`
+    <div class="grow" style="display:flex;flex-direction:column;justify-content:center">
+      <div class="chapter">${d.k}</div>
+      <h1 class="h1">${d.t}</h1>
+      <p class="p" style="white-space:pre-line">${d.p}</p>
+    </div>
+    <button class="btn ghost" onclick="intro(${i+1})">继续</button>
+  `);
+}
+
+/* ============================================================
+   城市 / 身份
+   ============================================================ */
+const CITIES = [
+  {n:'纽约', d:'温带 · 多风雪', x:'掠夺者最多', on:true},
+  {n:'伦敦', d:'阴雨 · 无枪', x:'失温最快', on:false},
+  {n:'东京', d:'湿润 · 食物充足', x:'感染扩散快', on:false},
+  {n:'巴黎', d:'温带 · 地下网', x:'路线最多', on:false},
+  {n:'新加坡', d:'热带 · 缺水', x:'最难', on:false},
+];
+function cityScreen(){
+  screen(`
+    <div class="chapter">选择被困的城市</div>
+    <h2 class="h2" style="margin-bottom:16px">你被困在哪里？</h2>
+    ${CITIES.map(c=>`
+      <div class="choice" ${c.on?`onclick="identityScreen()"`:'style="opacity:.32;cursor:default"'}>
+        <b>${c.n}</b>${c.on?'':'<span class="chk">未开放</span>'}
+        <span class="sub">${c.d} · ${c.x}</span>
+      </div>`).join('')}
+    <p class="p sm muted" style="margin-top:16px">原型版本仅开放纽约。</p>
+  `);
+}
+function identityScreen(){
+  screen(`
+    <div class="chapter">你是谁</div>
+    <h2 class="h2" style="margin-bottom:4px">在末日之前</h2>
+    <p class="p sm muted" style="margin-bottom:14px">每种身份，都是一种活法。</p>
+    ${IDENTITIES.map(i=>`
+      <button class="act" onclick="pickIdentity('${i.id}')">
+        <div class="t">${i.name}</div>
+        <div class="s">${i.perk}</div>
+        <div class="s" style="color:#5d5850;margin-top:5px">${i.line}</div>
+      </button>`).join('')}
+  `);
+}
+function pickIdentity(id){
+  const base = IDENTITIES.find(i=>i.id===id);
+  S.identity = JSON.parse(JSON.stringify(base));
+  S.defense += (base.mods.defense||0);
+  cart = {}; shopScreen();
+}
+
+/* ============================================================
+   采购（可加减数量）
+   ============================================================ */
+const BUDGET = 1800, MAXKG = 20;
+let cart = {};
+
+function totals(){
+  let c=0,k=0;
+  for(const id in cart){ const it=ITEMS.find(i=>i.id===id); c+=it.price*cart[id]; k+=it.kg*cart[id]; }
+  return {cost:c, kg:+k.toFixed(1)};
+}
+function shopScreen(){ renderShop(); }
+
+function bump(id, d){
+  const it=ITEMS.find(i=>i.id===id);
+  const n=cart[id]||0;
+  const t=totals();
+  if(d>0){
+    if(t.cost+it.price>BUDGET) return toast('预算不够了');
+    if(t.kg+it.kg>MAXKG) return toast('装不下了');
+    cart[id]=n+1;
+  } else {
+    if(n<=0) return;
+    cart[id]=n-1;
+    if(cart[id]===0) delete cart[id];
+  }
+  const sc = ($('shoplist')||{}).scrollTop || 0;
+  renderShop();
+  const nl=$('shoplist'); if(nl) nl.scrollTop=sc;
+}
+
+function renderShop(){
+  const t=totals();
+  const empty = Object.keys(cart).length===0;
+  const over = t.cost>BUDGET || t.kg>MAXKG || empty;
+  const fd = ((cart.ration||0)*100 + 50)/45;
+  const wd = ((cart.water||0)*100 + 50)/50;
+  const fmtD = d => d>=10 ? Math.round(d) : d.toFixed(1);
+  screen(`
+    <div class="chapter">第 0 天 · 采购</div>
+    <div class="row" style="justify-content:space-between;margin-bottom:2px">
+      <div><span class="label">余额</span> <b style="color:${t.cost>BUDGET?'var(--warn)':'#d9d5cd'}">${money(BUDGET-t.cost)}</b></div>
+      <div><span class="label">负重</span> <b style="color:${t.kg>MAXKG?'var(--warn)':'#d9d5cd'}">${t.kg} / ${MAXKG} kg</b></div>
+    </div>
+    <div class="row" style="justify-content:space-between;margin-bottom:6px">
+      <div class="sm muted">饱食 ≈<b style="color:${fd>=END_DAY?'var(--ok)':'#9a948b'}">${fmtD(fd)} 天</b></div>
+      <div class="sm muted">口渴 ≈<b style="color:${wd>=END_DAY?'var(--ok)':'#9a948b'}">${fmtD(wd)} 天</b></div>
+      <div class="sm muted">撤离 <b>${END_DAY} 天</b></div>
+    </div>
+    <div class="divider" style="margin:10px 0"></div>
+    <div class="shoplist" id="shoplist">
+    ${ITEMS.map(i=>{
+      const n=cart[i.id]||0;
+      return `<div class="shoprow ${n?'on':''}">
+        <div class="info">
+          <div class="nm">${i.name}${n?`<span class="cnt">×${n}</span>`:''}</div>
+          <div class="ds">${i.desc}</div>
+        </div>
+        <div class="pr">${i.price} 元<br>${i.kg} kg</div>
+        <div class="stepper">
+          <button onclick="bump('${i.id}',-1)">−</button>
+          <span class="q">${n}</span>
+          <button onclick="bump('${i.id}',1)">+</button>
+        </div>
+      </div>`;
+    }).join('')}
+    </div>
+    <button class="btn" style="margin-top:12px" ${over?'disabled':''} onclick="startRun()">出发</button>
+    <p class="p sm muted center" style="margin:6px 0 0;font-size:12px">${empty?'先带点东西。':'你带不走所有的东西。这就是第一道题。'}</p>
+  `);
+}
+
+/* ============================================================
+   局内
+   ============================================================ */
+function startRun(){
+  const t=totals();
+  S.items={};
+  for(const id in cart) S.items[id]=cart[id];
+
+  S.hunger = 50; S.thirst = 50;
+  S.day = 1;
+  beginDay();
+}
+
+/* 世界状态：1 平静 / 2 紧张 / 3 崩溃 —— 越往后越冷、越乱 */
+function worldPhase(){ return S.day<=5 ? 1 : (S.day<=10 ? 2 : 3); }
+function phaseName(){ return ['','平静','紧张','崩溃'][worldPhase()]; }
+
+function rollWeather(){
+  const pool=[]; WEATHER.forEach(w=>{ for(let i=0;i<w.w;i++) pool.push(w); });
+  const w = Object.assign({}, pick(pool));
+  w.temp -= (worldPhase()-1)*2;
+  return w;
+}
+
+function beginDay(){
+  if(S.day > END_DAY) return finishRun();
+  S.phase='brief'; S.afterEvent=false; S.ateExtra=false;
+  S.weather = rollWeather();
+  let pool = CARD_POOL.filter(c => !c.need || (S.items[c.need]||0)>0);
+  const chosen = [];
+  const n = S.identity.mods.extraCard ? 3 : 2;
+  for(let i=0;i<n;i++){
+    const idx=rnd(pool.length); chosen.push(pool[idx]); pool.splice(idx,1);
+  }
+  /* 撤离进度满了就不再给「往南走」，这时只剩「活到第 14 天」 */
+  const head = S.progress >= 3 ? [] : [{id:'advance', t:'往南走', s:'撤离进度 +1'}];
+  S.cards = head.concat(chosen);
+  S.hint = S.nextHint || ''; S.nextHint='';
+  if(S.identity.mods.hint && S.day<END_DAY){
+    const e = FIXED[S.day+1]; if(e) S.hint = e.hint || '';
+  }
+  renderGame();
+}
+
+function hudHTML(){
+  const w = S.weather || {name:'—', temp:0};
+  return `<div class="hud">
+    <span>第 <b>${S.day}</b> / ${END_DAY} 天</span>
+    <span>${PLACES[PLACE_DAY[S.day-1]]} · ${phaseName()}</span>
+    <span>${w.name} · <b>${w.temp}°C</b></span>
+  </div>`;
+}
+
+/* 资源账本：饱食 / 口渴 / 距撤离 */
+function foodDays(){ return (Math.max(0,S.hunger) + (S.items.ration||0)*100)/45; }
+function waterDays(){ return (Math.max(0,S.thirst) + (S.items.water||0)*100)/50; }
+
+function ledgerHTML(){
+  const left = END_DAY - S.day + 1;
+  const f = Math.round(S.hunger), w = Math.round(S.thirst);
+  const fd = foodDays(), wd = waterDays();
+  const cls = d => d<=0 ? 'crit' : (d < left ? 'short' : '');
+  const fmt = d => d>=10 ? Math.round(d) : d.toFixed(1);
+  return `<div class="ledger">
+    <div class="lg ${cls(fd)}"><div class="k">饱食</div><div class="v">${Math.max(0,f)}<small>≈${fmt(fd)}天</small></div></div>
+    <div class="lg ${cls(wd)}"><div class="k">口渴</div><div class="v">${Math.max(0,w)}<small>≈${fmt(wd)}天</small></div></div>
+    <div class="lg"><div class="k">距撤离</div><div class="v">${left}<small>天</small></div></div>
+  </div>`;
+}
+
+function barsHTML(){
+  const B=[['生命',S.hp,'--hp'],['精神',S.sanity,'--mind'],['感染',S.infection,'--inf']];
+  return `<div class="bars">${B.map(([n,v,c])=>{
+    const low = (c==='--inf' ? v>=60 : v<=25);
+    return `<div class="bar ${low?'low':''}">
+      <span class="n">${n}</span>
+      <span class="track"><span class="fill" style="width:${clamp(v)}%;background:var(${c})"></span></span>
+      <span class="v">${Math.round(v)}</span>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function invHTML(){
+  const parts = Object.keys(S.items).filter(k=>S.items[k]>0).map(k=>`${ITEM_NAME[k]||k} ${S.items[k]}`);
+  const prog = ['●','●','●'].map((d,i)=> i<S.progress?d:'○').join('');
+  const tail = S.progress>=3
+    ? `撤离 ${prog} <b style="color:var(--accent)">已抵达</b>`
+    : `撤离 ${prog} ${S.progress}/3`;
+  return `<div class="inv">背包：${parts.length?parts.join(' · '):'空的'}　|　${tail}</div>`;
+}
+
+/* 随时用药：不占行动点，消耗道具 */
+function openMeds(){
+  const rows=[
+    ['medkit','急救包','伤口 -1 · 感染 -35 · 生命 +8'],
+    ['antibiotic','抗生素','感染 -45'],
+    ['whisky','威士忌','精神 +15 · 生命 +3'],
+  ];
+  screen(`
+    <div class="chapter">用药</div>
+    <p class="p sm muted" style="margin-bottom:14px">
+      感染 ${Math.round(S.infection)}　伤口 ${S.wound}　精神 ${Math.round(S.sanity)}　生命 ${Math.round(S.hp)}
+    </p>
+    ${rows.map(([k,n,d])=>{
+      const c = S.items[k]||0;
+      return `<button class="choice ${c?'':'locked'}" ${c?`onclick="useMed('${k}')"`:'disabled'}>
+        ${n} <span style="color:var(--muted)">×${c}</span>
+        <span class="sub">${d}</span>
+      </button>`;
+    }).join('')}
+    <button class="btn ghost" onclick="renderGame()">返回</button>
+  `);
+}
+function useMed(k){
+  if((S.items[k]||0)<=0) return;
+  const heal = S.identity.mods.heal || 1;
+  if(k==='medkit'){
+    S.items.medkit--; if(S.items.medkit<=0) delete S.items.medkit;
+    apply({infection:-Math.round(35*heal), wound:-1, hp:8});
+  } else if(k==='antibiotic'){
+    S.items.antibiotic--; if(S.items.antibiotic<=0) delete S.items.antibiotic;
+    apply({infection:-45});
+  } else {
+    S.items.whisky--; if(S.items.whisky<=0) delete S.items.whisky;
+    apply({sanity:15, hp:3});
+  }
+  openMeds();
+}
+
+/* 盘算：这一行是「不甘心」的来源 */
+function reckonHTML(){
+  const left = END_DAY - S.day + 1;
+  const fd = foodDays(), wd = waterDays();
+  const need = Math.min(fd, wd);
+  let line='';
+  if(S.thirst<=0) line = `你已经脱水。<b>再撑 ${Math.max(0, Math.ceil(S.hp/15))} 天</b>，你就会死。`;
+  else if(S.hunger<=0) line = `你什么都没吃。<b>再撑 ${Math.max(0, Math.ceil(S.hp/10))} 天</b>，你就会死。`;
+  else if(need < left) line = `撤离还有 <b>${left} 天</b>，你的补给只够 <b>${need>=10?Math.round(need):need.toFixed(1)} 天</b>。`;
+  else if(S.progress < 3) line = `补给够用。但你还没走到海边——<b>还差 ${3-S.progress} 次往南走</b>。`;
+  else line = `你已经在码头附近了。接下来要做的，只是<b>活到第 ${left} 天之后</b>。`;
+
+  const cold = S.weather && S.weather.temp < 3;
+  const bag = (S.items.sleepbag||0) > 0;
+  const fuel = (S.items.fuel||0) >= (bag ? 1 : 2);
+  let coldLine = '';
+  if(cold && !fuel){
+    coldLine = bag
+      ? `今夜 ${S.weather.temp}℃。睡袋只挡一半，<b>你会在半夜冻醒</b>。`
+      : `今夜 ${S.weather.temp}℃。<b>你没有睡袋，也没有汽油</b>。`;
+  }
+  return `<div class="reckon">${line}${coldLine?'<br>'+coldLine:''}</div>`;
+}
+
+function renderGame(){
+  let body='';
+  if(S.phase==='brief'){
+    let narrative = '';
+    if(S.day===1) narrative = '你在苏荷区的一栋老公寓里醒来。暖气停了，窗玻璃上结着一层薄霜。';
+    else if(S.day===6) narrative = '街上的车开始变少了。\n昨天还能听见的鸟叫，今天没有了。';
+    else if(S.day===11) narrative = '有几栋楼在烧。烟一直没散，天是灰的。\n现在出门，能看见的人比上周少了一半。';
+    else if(S.day===END_DAY) narrative = '第 14 天。撤离船今天靠岸。你必须在天黑之前，走到 17 号码头。';
+    else narrative = DAY_FLAVOR[(S.day-2) % DAY_FLAVOR.length];
+    body = `
+      <p class="p" style="margin-bottom:10px">${narrative}</p>
+      ${S.hint?`<p class="p sm" style="color:#9c8552;margin-bottom:10px">◈ 你预感到：${S.hint}</p>`:''}
+      ${reckonHTML()}
+      <div class="cardlist">
+        ${S.cards.map(c=>`
+          <button class="act" onclick="doAction('${c.id}')">
+            <div class="t">${c.t}</div>
+            <div class="s">${c.s}</div>
+            <span class="arrow">›</span>
+          </button>`).join('')}
+      </div>`;
+  } else if(S.phase==='result'){
+    body = `<div>
+      <p class="p" style="white-space:pre-line">${S.lastLog}</p>
+      ${S.deltaHTML||''}
+      <button class="btn" onclick="afterResult()">继续</button>
+    </div>`;
+  } else if(S.phase==='event'){
+    const e=S.event;
+    const usable = ['medkit','antibiotic','whisky'].filter(k=>(S.items[k]||0)>0);
+    body = `<div>
+      <div class="chapter">${e.tag||'今晚'}</div>
+      <p class="p" style="white-space:pre-line">${e.text}</p>
+      ${e.options.map((o,i)=>{
+        const locked = o.need && (S.items[o.need]||0) <= 0;
+        return `<button class="choice ${locked?'locked':''}" ${locked?'':`onclick="chooseEvent(${i})"`}>
+          ${o.t}${locked?`<span class="chk">缺少${ITEM_NAME[o.need]}</span>`:(o.chk?`<span class="chk">${o.chk}</span>`:'')}
+          ${o.sub?`<span class="sub">${o.sub}</span>`:''}
+        </button>`;
+      }).join('')}
+      <div class="usebar">
+        <div class="lb">此刻能用</div>
+        <div class="items">
+          <button class="uitem ${(S.items.medkit||0)?'':'none'}" onclick="useItem('medkit')">急救包 ${S.items.medkit||0}</button>
+          <button class="uitem ${(S.items.antibiotic||0)?'':'none'}" onclick="useItem('antibiotic')">抗生素 ${S.items.antibiotic||0}</button>
+          <button class="uitem ${(S.items.whisky||0)?'':'none'}" onclick="useItem('whisky')">威士忌 ${S.items.whisky||0}</button>
+        </div>
+      </div>
+    </div>`;
+  } else if(S.phase==='settle'){
+    const left = END_DAY - S.day;
+    body = `<div>
+      <div class="chapter">夜间结算</div>
+      <p class="p" style="white-space:pre-line;margin-bottom:8px">${S.settleText}</p>
+      <div class="delta">${(S.settleTags||[]).map(t=>`<span class="tag ${t.cls||''}">${t.s}</span>`).join('')}</div>
+      ${left>0?reckonHTML():''}
+      <button class="btn" onclick="nextDay()">${S.day>=END_DAY?'走向 17 号码头':'第 '+(S.day+1)+' 天'}</button>
+    </div>`;
+  }
+  screen(hudHTML()+ledgerHTML()+barsHTML()+invHTML()+body);
+}
+
+const DAY_FLAVOR = [
+  '你在便利店门口站了很久。玻璃上贴着一张手写的告示：“今日休息”。字迹很工整。',
+  '街上开始有人搬东西。没人说话，只有轮子压过地面的声音。',
+  '你听见远处有枪声，两下。然后又安静了。',
+  '雨从早上就没停。你的鞋一直是湿的。',
+  '楼下的超市今天没开门。昨天还开着。',
+  '有个老太太在喂鸽子。这个城市里居然还有鸽子。',
+  '你把背包里的东西全倒出来，又一件件放回去。你只是想确认它们还在。',
+  '夜里停电的时间越来越长。你已经习惯了在黑暗里吃饭。',
+  '雪把整条街埋了。脚步声变得很轻。',
+  '你在一堵墙上看到有人用喷漆写了一行字：“往南走”。',
+  '收音机里换了一个人播音。声音很年轻，像在念课文。',
+  '你开始忘记今天是星期几。这好像已经不重要了。',
+];
+
+/* ---------- 效果 ---------- */
+function apply(eff){
+  const tags=[];
+  const add=(label,val,inv)=>{
+    if(!val) return;
+    const bad = inv ? val>0 : val<0;
+    tags.push({s:`${label} ${sign(val)}`, cls: bad?'down':'up'});
+  };
+  if(eff.hp){ const b=S.hp; S.hp=clamp(S.hp+eff.hp); add('生命', Math.round(S.hp-b)); }
+  if(eff.hunger){ const b=S.hunger; S.hunger=clamp(S.hunger+eff.hunger); add('饱食', Math.round(S.hunger-b)); }
+  if(eff.thirst){ const b=S.thirst; S.thirst=clamp(S.thirst+eff.thirst); add('口渴', Math.round(S.thirst-b)); }
+  /* 事件里的 food/water 单位是「天」，2 天 = 1 份 */
+  if(eff.food){
+    const n = eff.food>0 ? Math.max(1,Math.ceil(eff.food/2)) : -Math.max(1,Math.ceil(-eff.food/2));
+    S.items.ration=(S.items.ration||0)+n; if(S.items.ration<=0) delete S.items.ration;
+    tags.push({s:`口粮 ${sign(n)}`, cls:n>0?'up':'down'});
+  }
+  if(eff.water){
+    const n = eff.water>0 ? Math.max(1,Math.ceil(eff.water/2)) : -Math.max(1,Math.ceil(-eff.water/2));
+    S.items.water=(S.items.water||0)+n; if(S.items.water<=0) delete S.items.water;
+    tags.push({s:`水 ${sign(n)}`, cls:n>0?'up':'down'});
+  }
+  if(eff.sanity){ const b=S.sanity; S.sanity=clamp(S.sanity+eff.sanity); add('精神', Math.round(S.sanity-b)); }
+  if(eff.infection){ const b=S.infection; S.infection=clamp(S.infection+eff.infection); add('感染', Math.round(S.infection-b), true); }
+  if(eff.humanity){ S.humanity+=eff.humanity; add('人性', eff.humanity); }
+  if(eff.defense){ S.defense+=eff.defense; }
+  if(eff.defenseSet!==undefined){ S.defense = Math.max(0, eff.defenseSet); tags.push({s:`防御 → ${S.defense}`,cls:'down'}); }
+  if(eff.progress){
+    const before=S.progress;
+    S.progress = Math.max(0, Math.min(3, S.progress + eff.progress));
+    if(S.progress!==before) tags.push({s:`撤离进度 ${sign(S.progress-before)}`, cls: S.progress>before?'up':'down'});
+  }
+  if(eff.lossPct){
+    ['ration','water'].forEach(k=>{
+      const pct = k==='ration' ? (eff.lossPct.food||0) : (eff.lossPct.water||0);
+      const cur = S.items[k]||0;
+      if(pct>0 && cur>0){
+        const n = Math.ceil(cur*pct);
+        S.items[k] = cur-n; if(S.items[k]<=0) delete S.items[k];
+        tags.push({s:`${ITEM_NAME[k]} -${n}`,cls:'down'});
+      }
+    });
+  }
+  if(eff.wipe){
+    eff.wipe.forEach(k=>{
+      if((S.items[k]||0)>0){ delete S.items[k]; tags.push({s:`${ITEM_NAME[k]} 全丢`,cls:'down'}); }
+    });
+  }
+  if(eff.flag){ S.flags[eff.flag]=true; }
+  if(eff.wound){
+    S.wound += eff.wound;
+    if(eff.wound > 0){
+      /* 受伤当场就带感染，不能等第二天结算 */
+      S.infection = clamp(S.infection + 10*eff.wound);
+      tags.push({s:'受伤',cls:'down'});
+      tags.push({s:`感染 +${10*eff.wound}`,cls:'down'});
+    }
+  }
+  if(eff.items){
+    for(const k in eff.items){
+      let v=eff.items[k];
+      const cur=S.items[k]||0;
+      if(cur+v<0) v=-cur;
+      if(v===0) continue;
+      S.items[k]=cur+v;
+      if(S.items[k]<=0) delete S.items[k];
+      tags.push({s:`${ITEM_NAME[k]} ${sign(v)}`, cls: v>0?'up':'down'});
+    }
+  }
+  return tags;
+}
+
+function R(text, eff){
+  S.lastLog = text;
+  const tags = apply(eff||{});
+  S.deltaHTML = tags.length
+    ? `<div class="delta">${tags.map(t=>`<span class="tag ${t.cls||''}">${t.s}</span>`).join('')}</div>` : '';
+  S.phase='result';
+  renderGame();
+}
+
+/* ---------- 行动 ---------- */
+function doAction(id){
+  if(S.phase!=='brief') return;
+  S.history.push({day:S.day, action:(S.cards.find(c=>c.id===id)||{}).t||id, hp:S.hp});
+  const foodMul = S.identity.mods.food || 1;
+
+  if(id==='scav_shop'){
+    if(chance(.62)) R('卷帘门被撬开过，货架是空的。\n但仓库后门没锁。你摸到六罐番茄、一箱矿泉水，还有一把生锈的开罐器。\n你把开罐器揣进兜里，像揣着一件传家宝。',
+      {food:Math.round(2*foodMul), water:2, sanity:2});
+    else R('货架早被搬空了。\n你在收银台底下摸到半包受潮的饼干，和一只别人的手套。',
+      {food:1, sanity:-4});
+  }
+  else if(id==='scav_pharm'){
+    if(chance(.62)) R('药柜的玻璃碎了，最里面那层却锁着。\n你用斧背砸开，里面有两卷绷带、一板抗生素。',
+      {items:{medkit:1, antibiotic:1}, sanity:3});
+    else R('你翻过柜台时，后背被什么刮了一下。\n回头，是一只还挂着工牌的手。',
+      {wound:1, sanity:-10, hp:-6});
+  }
+  else if(id==='scav_police'){
+    if(chance(.34)) R('值班室的枪柜开着，只剩一把手枪和半盒子弹。\n地上躺着三个人，都没穿制服。你把枪拿起来的时候，手很稳。',
+      {items:{pistol:1}, sanity:-12});
+    else R('枪柜是空的。\n你在走廊里听见了呼吸声——不止一个人。你退了出去，脚步很轻。',
+      {sanity:-8, hp:-5});
+  }
+  else if(id==='fortify'){
+    R('你把书架推倒，卡在门后，又用胶带把窗缝封了一遍。\n做完这些，天已经亮了。',
+      {defense:2, sanity:-3});
+  }
+  else if(id==='rest'){
+    R('你睡了两小时。\n梦见自己在开会，会议室的窗外是黑的。醒来的时候，手还在抖。',
+      {sanity:20, hp:8});
+  }
+  else if(id==='treat'){
+    const heal = S.identity.mods.heal||1;
+    if(S.items.medkit>0){
+      R('你烧了水，剪开裤腿。伤口比想象中深。\n包扎完，你出了一身汗，像是刚从水里捞出来。',
+        {items:{medkit:-1}, infection:-Math.round(40*heal), wound:-1, hp:10});
+    } else if(S.items.whisky>0){
+      R('没有药。你把威士忌倒在伤口上，疼得眼前发白。\n然后你笑了，因为你居然还活着。',
+        {items:{whisky:-1}, infection:-Math.round(15*heal), sanity:-6});
+    } else {
+      R('你翻开背包，什么也没有。\n你只能用牙齿咬开袖子，把布条缠紧。',
+        {infection:-5, hp:-4});
+    }
+  }
+  else if(id==='listen'){
+    const tomorrow = S.day + 1;
+    const isCrisis = [6,9,12,13].indexOf(tomorrow) >= 0;
+    let h = '';
+    if(FIXED[tomorrow]){
+      h = FIXED[tomorrow].hint || '';
+    } else if(isCrisis){
+      h = chance(.5)
+        ? (tomorrow === 13 ? '广播里有人在说“提前”。你没听清是提前什么。' : '明天会出事。具体是什么，听不清。')
+        : '……只有杂音。什么也听不出来。';
+    } else {
+      h = chance(.35) ? '有个女人在念一串数字。念了三遍。' : '……今天不会有特别的事。';
+    }
+    S.nextHint = h;
+    R('你把收音机贴在耳朵上，转动旋钮。\n杂音里有人在说话，声音很远。\n你听了很久，直到电池开始发烫。',
+      {sanity:-3});
+  }
+  else if(id==='trade'){
+    if(S.items.whisky>=2){
+      R('桥洞底下有个男人，用四罐豆子和三瓶水换走了你两瓶威士忌。\n他说战争结束以后会还你。你们都知道没有以后。',
+        {items:{whisky:-2}, food:4, water:3});
+    } else {
+      R('桥洞底下有个人。你翻遍背包，只找到半包受潮的饼干。\n他看了你一眼，把脸转过去了。',
+        {sanity:-5});
+    }
+  }
+  else if(id==='advance'){
+    S.progress++;
+    const q = pick([
+      '你在心里数着街区。一、二、三。数到第七个的时候，你忘了自己在数什么。',
+      '路边有个孩子在哭。你走过去，他就不哭了。他只是看着你。',
+      '你看见一个人坐在台阶上，抱着一个纸箱。箱子上写着“易碎”。',
+    ]);
+    S.quotePool.push(q);
+    if(S.progress >= 3){
+      R('你沿着百老汇往南走，一直走到能看见水的地方。\n17 号码头就在前面，栏杆上系着一条褪色的红布条。\n你到了。接下来要做的，只是活到第 14 天。',
+        {hp:-5, sanity:-8});
+    } else {
+      R('你沿着百老汇往南走。\n街上没有人，只有被风吹动的报纸，和一辆还没熄火的车。\n' + q,
+        {hp:-5, sanity:-8});
+    }
+  }
+}
+
+function afterResult(){
+  if(S.phase!=='result') return;
+  if(S.afterEvent){ S.afterEvent=false; return showSupply(); }
+  const fixed = FIXED[S.day];
+  if(fixed){ S.used.push('fixed'+S.day); return fireEvent(fixed); }
+  /* 危机优先：每 3 天一次，第 13 天固定「最后一班」 */
+  const cr = pickCrisis();
+  if(cr){ S.used.push(cr.id); return fireEvent(cr); }
+  if(S.day>=3 && S.day<END_DAY && chance(S.day<=5 ? .32 : .58)){
+    const e = pickRandomEvent();
+    if(e){ S.used.push(e.id); return fireEvent(e); }
+  }
+  showSupply();
+}
+
+/* ============================================================
+   入夜补给：不占行动点，玩家自己决定吃不吃、喝不喝、用不用药
+   ============================================================ */
+function showSupply(){
+  if(S.hp<=0){ return die(S.lastHit||'外伤'); }
+  S.phase='supply'; renderSupply();
+}
+
+function renderSupply(){
+  const r = S.items.ration||0, w = S.items.water||0;
+  const hasMed = (S.items.medkit||0)||(S.items.antibiotic||0)||(S.items.whisky||0);
+  const starving = S.hunger<0, parched = S.thirst<0;
+  screen(`
+    <div class="chapter">入夜 · 补给</div>
+    <div class="ledger" style="margin-bottom:12px">
+      <div class="lg ${starving?'crit':(S.hunger<50?'short':'')}"><div class="k">饱食</div><div class="v">${Math.max(0,Math.round(S.hunger))}</div></div>
+      <div class="lg ${parched?'crit':(S.thirst<60?'short':'')}"><div class="k">口渴</div><div class="v">${Math.max(0,Math.round(S.thirst))}</div></div>
+      <div class="lg ${S.infection>=60?'crit':''}"><div class="k">感染</div><div class="v">${Math.round(S.infection)}</div></div>
+    </div>
+    ${(S.hunger>=50 && S.thirst>=50 && S.hp<100)
+      ? '<p class="p sm" style="color:#8a9a72;margin-bottom:10px">你现在吃得下。加一餐能养伤。</p>'
+      : '<p class="p sm" style="color:#7a7268;margin-bottom:10px">伤要靠吃回来：加餐消耗 1 份口粮 + 1 份水。</p>'}
+    ${(r>0 && w>0 && S.hp<100)
+      ? `<button class="choice" onclick="takeSupply('meal')">加一餐养伤<span class="chk">口粮 -1 · 水 -1</span><span class="sub">生命 +8 · 精神 +5 · 饱食口渴 +50</span></button>`
+      : ''}
+    ${r>0
+      ? `<button class="choice" onclick="takeSupply('ration')">吃一份口粮<span class="chk">剩 ${r} 份</span><span class="sub">饱食 +100</span></button>`
+      : `<button class="choice locked" disabled>没有吃的了<span class="sub">明天会饿着走</span></button>`}
+    ${w>0
+      ? `<button class="choice" onclick="takeSupply('water')">喝一份水<span class="chk">剩 ${w} 份</span><span class="sub">口渴 +100</span></button>`
+      : `<button class="choice locked" disabled>没有水了<span class="sub">明天会渴着走</span></button>`}
+    ${hasMed?`<div class="usebar"><div class="lb">用药</div><div class="items">
+      <button class="uitem ${(S.items.medkit||0)?'':'none'}" onclick="takeSupply('medkit')">急救包 ${S.items.medkit||0}</button>
+      <button class="uitem ${(S.items.antibiotic||0)?'':'none'}" onclick="takeSupply('antibiotic')">抗生素 ${S.items.antibiotic||0}</button>
+      <button class="uitem ${(S.items.whisky||0)?'':'none'}" onclick="takeSupply('whisky')">威士忌 ${S.items.whisky||0}</button>
+    </div></div>`:''}
+    <button class="btn" onclick="settle()">就这样，睡觉</button>
+  `);
+}
+
+function takeSupply(k){
+  const heal = S.identity.mods.heal||1;
+  if(k==='ration'){
+    if((S.items.ration||0)<=0) return;
+    S.items.ration--; if(S.items.ration<=0) delete S.items.ration;
+    S.hunger = clamp(S.hunger+100);
+  } else if(k==='water'){
+    if((S.items.water||0)<=0) return;
+    S.items.water--; if(S.items.water<=0) delete S.items.water;
+    S.thirst = clamp(S.thirst+100);
+  } else if(k==='meal'){
+    if((S.items.ration||0)<=0 || (S.items.water||0)<=0) return;
+    if(S.hp>=100 || S.ateExtra) return;
+    S.ateExtra = true;
+    S.items.ration--; if(S.items.ration<=0) delete S.items.ration;
+    S.items.water--; if(S.items.water<=0) delete S.items.water;
+    S.hp = clamp(S.hp+8);
+    S.sanity = clamp(S.sanity+5);
+    S.hunger = clamp(S.hunger+50);
+    S.thirst = clamp(S.thirst+50);
+  } else if(k==='medkit'){
+    if(!S.items.medkit) return;
+    S.items.medkit--; if(S.items.medkit<=0) delete S.items.medkit;
+    apply({infection:-Math.round(35*heal), wound:-1, hp:8});
+  } else if(k==='antibiotic'){
+    if(!S.items.antibiotic) return;
+    S.items.antibiotic--; if(S.items.antibiotic<=0) delete S.items.antibiotic;
+    apply({infection:-45});
+  } else if(k==='whisky'){
+    if(!S.items.whisky) return;
+    S.items.whisky--; if(S.items.whisky<=0) delete S.items.whisky;
+    apply({sanity:15, hp:3});
+  }
+  renderSupply();
+}
+
+/* 按条件 + 权重抽事件，同一局不重复 */
+function pickRandomEvent(){
+  const pool = RANDOM_EVENTS.filter(e =>
+    S.used.indexOf(e.id) < 0 && (!e.cond || e.cond()));
+  if(!pool.length) return null;
+  let tot=0; pool.forEach(e=>tot+=(e.w||8));
+  let r = Math.random()*tot;
+  for(const e of pool){ r -= (e.w||8); if(r<=0) return e; }
+  return pool[0];
+}
+
+/* ---------- 事件 ---------- */
+function fireEvent(e){ S.event=e; S.phase='event'; renderGame(); }
+
+function useItem(k){
+  if(S.phase!=='event') return;
+  if((S.items[k]||0)<=0) return;
+  const heal = S.identity.mods.heal||1;
+  if(k==='medkit'){
+    S.items.medkit--; if(S.items.medkit<=0) delete S.items.medkit;
+    apply({infection:-Math.round(35*heal), wound:-1, hp:8});
+    toast('你用急救包包扎了伤口');
+  } else if(k==='antibiotic'){
+    S.items.antibiotic--; if(S.items.antibiotic<=0) delete S.items.antibiotic;
+    apply({infection:-45});
+    toast('你吞下抗生素。苦。');
+  } else if(k==='whisky'){
+    S.items.whisky--; if(S.items.whisky<=0) delete S.items.whisky;
+    apply({sanity:15, hp:3});
+    toast('你灌了一口。手不抖了。');
+  }
+  renderGame();
+}
+
+function chooseEvent(i){
+  if(S.phase!=='event') return;
+  const o = S.event.options[i];
+  if(o.need && (S.items[o.need]||0)<=0) return;
+
+  let tags = [], res = o.res, quote = o.quote;
+  if(o.gamble){
+    /* pRope：有绳索时用更高的成功率 */
+    const p = (o.gamble.pRope && (S.items.rope||0)>0) ? o.gamble.pRope : o.gamble.p;
+    const win = chance(p);
+    const br = win ? o.gamble.win : o.gamble.lose;
+    tags = br.eff ? apply(br.eff) : [];
+    res = br.res;
+    quote = br.quote;
+  } else {
+    const eff = o.effFn ? o.effFn() : o.eff;
+    tags = eff ? apply(eff) : [];
+  }
+  if(quote) S.quotePool.push(quote);
+  if(S.event.crisis) S.history.push({day:S.day, action:'危机：'+S.event.tag.replace('危机 · ',''), hp:S.hp});
+  S.lastLog = res;
+  S.deltaHTML = tags.length
+    ? `<div class="delta">${tags.map(t=>`<span class="tag ${t.cls||''}">${t.s}</span>`).join('')}</div>` : '';
+  S.phase='result'; S.afterEvent=true;
+  renderGame();
+}
+
+/* ---------- 结算 ---------- */
+function settle(){
+  const tags=[]; const text=[];
+  S.hunger = Math.max(-100, S.hunger - 45);
+  S.thirst = Math.max(-100, S.thirst - 50);
+  S.sanity = clamp(S.sanity-4);
+  tags.push({s:'饱食 -45'},{s:'口渴 -50'},{s:'精神 -4'});
+
+  if(S.hunger < 0){
+    S.hp-=10; S.lastHit='饥饿';
+    tags.push({s:'饥饿 生命 -10',cls:'down'});
+    text.push('胃里像被一只手攥着。你躺在黑暗里，听着自己的心跳。');
+  }
+  if(S.thirst < 0){
+    S.hp-=15; S.lastHit='脱水';
+    tags.push({s:'脱水 生命 -15',cls:'down'});
+    text.push('嘴唇裂了。你舔了舔，尝到铁锈味。');
+  }
+
+  if(S.weather.temp < 3){
+    const base = S.day>=10 ? 16 : 12;
+    const bag = (S.items.sleepbag||0)>0;
+    const need = bag ? 1 : 2;
+    const fuel = S.items.fuel||0;
+    if(fuel >= need){
+      S.items.fuel -= need;
+      if(S.items.fuel<=0) delete S.items.fuel;
+      tags.push({s:`汽油 -${need}L`,cls:'down'});
+      text.push('你烧了一点汽油取暖。味道很冲，但总比冷好。');
+    } else {
+      const dmg = bag ? Math.ceil(base/2) : base;
+      S.hp -= dmg; S.sanity -= 4; S.lastHit='失温';
+      tags.push({s:`失温 生命 -${dmg}`,cls:'down'});
+      text.push(bag ? '睡袋挡掉了一半的冷。剩下的一半，还是钻进了骨头里。'
+                    : '太冷了。你把所有衣服穿在身上，还是冷。');
+    }
+  }
+
+  if(S.wound>0){
+    const mul = S.identity.mods.infect||1;
+    S.infection = clamp(S.infection + Math.round(12*mul));
+    text.push('伤口在发烫。');
+  }
+
+  if(S.day>=3){
+    const p = Math.min(.75, Math.max(.10, .10 + S.day*.035 + (10-5)*.02 - S.defense*.03));
+    if(chance(p)){
+      const hasAxe=(S.items.axe||0)>0, hasGun=(S.items.pistol||0)>0;
+      const power = S.defense + (hasAxe?2:0) + (hasGun?3:0);
+      S.lastHit='袭击';
+      if(power>=6){
+        S.hp-=5; tags.push({s:'击退袭击 生命 -5',cls:'down'});
+        text.push('半夜有人撬门。你把门顶死了，他试了几分钟，走了。');
+      } else if(power>=4){
+        S.hp-=10; tags.push({s:'冲突 生命 -10',cls:'down'});
+        text.push('有人想从消防梯翻进来。你把他推了下去，自己也挨了一下。');
+      } else {
+        S.hp-=18;
+        S.items.ration=Math.max(0,(S.items.ration||0)-1);
+        S.items.water=Math.max(0,(S.items.water||0)-1);
+        if(S.items.ration<=0) delete S.items.ration;
+        if(S.items.water<=0) delete S.items.water;
+        tags.push({s:'袭击 生命 -18',cls:'down'});
+        text.push('有人进来过。你醒来的时候，背包是开的。');
+      }
+    }
+  }
+
+
+  if(S.sanity<=0){
+    S.hp-=6; S.lastHit='精神崩溃';
+    tags.push({s:'崩溃 生命 -6',cls:'down'});
+    text.push('你听见有人在叫你的名字。你回头，没有人。');
+  }
+  if(S.hp<=0){
+    if(S.thirst<0) return die('脱水');
+    if(S.hunger<0) return die('饥饿');
+    if(S.infection>=100) return die('感染');
+    return die(S.lastHit || '外伤');
+  }
+  if(S.infection>=100) return die('感染');
+
+  S.settleTags = tags;
+  S.settleText = text.length ? text.join('\n') : '夜里很安静。';
+  S.phase='settle';
+  renderGame();
+}
+
+function nextDay(){
+  S.day++;
+  if(S.day>END_DAY) return finishRun();
+  beginDay();
+}
+
+/* ============================================================
+   事件内容
+   ============================================================ */
+const FIXED = {
+  4:{tag:'第 4 天 · 凌晨 2:14', hint:'今晚会有人敲门。',
+     text:'有人敲门。三下，很轻。\n门外说：“我带孩子，她发烧了。”\n猫眼里只有一顶湿透的帽子。',
+     options:[
+       {t:'开门', eff:{humanity:15, food:-2, sanity:5},
+        res:'你开了门。女人抱着孩子站在雨里，没说话，先哭了。\n她们睡在玄关。孩子整夜在咳。', quote:'你开了门。那天晚上，屋子里第一次有了别人的呼吸声。'},
+       {t:'从门缝递药', need:'medkit', sub:'消耗 1 个急救包', eff:{humanity:10, items:{medkit:-1}},
+        res:'你把退烧药塞出门缝。\n脚步声走远了。你没看清她的脸。'},
+       {t:'不开', eff:{humanity:-20, sanity:-15},
+        res:'你把耳朵贴在门上，直到脚步声消失。\n那一夜你没睡着。', quote:'你听见她在门外站了很久。你没有开门。'},
+     ]},
+  8:{tag:'第 8 天 · 超市后门', hint:'超市里已经有人了。',
+     text:'你推开超市后门的时候，里面已经有人了。\n三个人，两把刀，正在分一箱罐头。\n他们同时抬起头。',
+     options:[
+       {t:'退出去', eff:{sanity:-5}, res:'你举起手，往后退。\n没有人追出来。你听见他们在里面笑。'},
+       {t:'抢', chk:'风险极高', eff:{humanity:-25, food:5, wound:1, hp:-10},
+        res:'你抢到了五罐。\n代价是左臂上一道很长的口子。', quote:'你抢了五罐豆子。那个人的眼神，你记了很久。'},
+       {t:'谈', chk:'60%', eff:{food:3, sanity:-3}, res:'你把威士忌放在地上，退后两步。\n他们收下了，扔过来三罐。没人说话。'},
+     ]},
+  11:{tag:'第 11 天 · 布鲁克林大桥', hint:'桥上有东西。',
+     text:'布鲁克林大桥上堵着两千辆车。\n没有一辆能动。中间有一辆还亮着双闪。',
+     options:[
+       {t:'翻车找东西', chk:'有风险', eff:{water:4, items:{fuel:1}, sanity:-5},
+        res:'你砸开三辆车的后备箱。\n第三辆里有一箱水、两罐豆子，和一桶汽油。\n车主坐在驾驶座上，看着前方。'},
+       {t:'绕路', eff:{hp:-10, sanity:-5, food:-1},
+        res:'你从桥下绕。走了三个小时。\n脚底起了两个泡。'},
+       {t:'不上桥，回去', eff:{sanity:-8},
+        res:'你站在桥头看了很久，然后转身。\n身后的城市，像一块烧完的炭。'},
+     ]},
+};
+
+const RANDOM_EVENTS = [
+  {tag:'窗外', text:'凌晨三点，有人在你窗外的防火梯上坐着。\n他没敲窗，也没走。只是坐着，抽一支烟。',
+   options:[
+     {t:'敲敲玻璃', eff:{humanity:10, sanity:5}, res:'你敲了两下。他抬起头，冲你举了举烟。\n然后他爬下去了。'},
+     {t:'拉上窗帘', eff:{humanity:-10, sanity:-5}, res:'你拉上了窗帘。\n第二天早上，防火梯上只有一个烟头。'},
+   ]},
+  {tag:'一条狗', text:'一条脏得看不出颜色的狗跟着你走了三条街。\n它不叫，也不靠近。你停下，它也停下。',
+   options:[
+     {t:'分它半罐', eff:{food:-1, sanity:10, humanity:10, flag:'dogfriend'}, res:'你打开罐头，放在地上。\n它吃得很慢，一直看着你。', quote:'一条狗跟了你三条街。你分给它半罐豆子。'},
+     {t:'赶走它', eff:{sanity:-6, humanity:-8}, res:'你跺了跺脚。它退了两步，还是跟着。\n你跑起来，才甩掉它。'},
+   ]},
+  {tag:'自动售货机', text:'一台还没断电的自动售货机，亮着蓝光。\n里面还剩三瓶水和一包薯片。\n玻璃很厚。',
+   options:[
+     {t:'用消防斧砸开', need:'axe', eff:{water:3, food:2, hp:-3, sanity:-6},
+      res:'你一斧下去，整面玻璃都碎了。\n声音大得像开了一枪。你把里面能拿的全掏了出来，然后跑了两条街。'},
+     {t:'用手撬', eff:{water:1, sanity:-2},
+      res:'你抠了半小时，指甲劈了，只弄开一条缝。\n够拿出一瓶水。'},
+     {t:'算了', eff:{sanity:-3}, res:'你站在蓝光里看了一会儿，走了。\n那点光，是这条街上唯一还活着的东西。'},
+   ]},
+  {cond:()=> (S.items.radio||0)>0, tag:'无线电', text:'收音机里突然有人说话，很清楚：\n“如果有人听见，17 号码头，第 14 天。重复，17 号码头。”\n然后是一段很长的杂音。',
+   options:[
+     {t:'记下来', eff:{sanity:8}, res:'你把这句话抄在了手背上。\n洗了三次手，字还在。', quote:'“17 号码头，第 14 天。”你把这句话抄在了手背上。'},
+     {t:'回应', eff:{sanity:-5, humanity:5}, res:'你对着话筒说了三遍“我在”。\n没有人回答。但你说了。'},
+   ]},
+  {tag:'邻居', text:'对门的老太太敲你的门，端着一碗还热着的汤。\n她说：“反正也要坏了。”',
+   options:[
+     {t:'收下，回赠一罐', eff:{food:-1, sanity:12, humanity:10}, res:'汤是番茄味的。\n你已经很久没吃过热的东西了。'},
+     {t:'收下，什么也不给', eff:{food:1, sanity:8, humanity:-5}, res:'你接过碗，说了声谢谢。\n她笑了笑，回去了。'},
+     {t:'拒绝', eff:{sanity:-8, humanity:-8}, res:'你说你不饿。\n门关上以后，你听见她在门口站了一会儿。'},
+   ]},
+
+  /* ================= 资源 ================= */
+  {id:'autodoor', w:9, cond:()=> S.day>=3 && S.day<=10,
+   tag:'第 5 街 · 药店', 
+   text:'药店的自动门卡在一半，缝只够侧身进去。\n门框里的电机还在响，每隔十几秒抽一下。\n里面还有货。',
+   options:[
+     {t:'侧身挤进去', chk:'有风险', eff:{items:{medkit:1,antibiotic:1}, hp:-8, wound:1},
+      res:'你拿到两卷绷带和一板抗生素。\n出来的时候门突然合上，肋骨挨了一下。'},
+     {t:'用斧子卡住门', need:'axe', eff:{items:{medkit:1,antibiotic:1}},
+      res:'你把斧柄横在门缝里。门试了两次，不动了。\n你从容地把货架扫了一遍。'},
+     {t:'不进去', eff:{sanity:-2}, res:'你听了一会儿那个电机的声音，走了。'},
+   ]},
+
+  {id:'hydrant', w:8, cond:()=> S.day>=2,
+   tag:'街角 · 消防栓',
+   text:'一个消防栓在滴水。\n水是锈色的，顺着人行道流进下水道。\n你已经三天没喝到不是瓶装的水了。',
+   options:[
+     {t:'用净水片接水', need:'purifier', sub:'消耗 净水片 1', eff:{items:{purifier:-1}, water:5},
+      res:'你接了两大瓶，扔进一片净水片。\n半小时后，水是清的。你喝了一口，像喝到了一点正常的日子。'},
+     {t:'直接喝', chk:'可能生病', eff:{water:2, infection:12},
+      res:'水有铁锈味。你喝完，胃翻了一下。'},
+     {t:'走开', eff:{sanity:-3}, res:'你看着那些水流走。\n这个城市还有水，只是不在你手里。'},
+   ]},
+
+  {id:'car', w:7, cond:()=> S.day>=2 && S.day<=11,
+   tag:'路边 · 一辆没锁的车',
+   text:'一辆没锁的 SUV，副驾上还插着钥匙。\n油表指针停在半格。\n后座有个儿童安全座椅。',
+   options:[
+     {t:'抽油', eff:{items:{fuel:4}, sanity:-4},
+      res:'你找到一根园艺软管，吸了四升油。\n嘴里全是汽油味，一下午都想吐。'},
+     {t:'翻车内', eff:{food:2, water:2},
+      res:'后备箱里有一箱矿泉水、两包饼干，和一双没穿过的球鞋。\n你把鞋也拿了。'},
+     {t:'拔钥匙走人', eff:{sanity:4}, res:'你把钥匙揣进兜里。\n不知道为什么，你觉得这样比较礼貌。'},
+   ]},
+
+  {id:'burstpipe', w:7, cond:()=> S.day>=2 && S.day<=9,
+   tag:'一栋楼的水管爆了',
+   text:'水管爆了，水从二楼窗户往外喷。\n整条街都能听见。\n水是干净的。',
+   options:[
+     {t:'接水', chk:'会发出声音', eff:{water:6, sanity:-5},
+      res:'你把所有容器都装满了。\n水声太大了，你一边接一边听楼道的动静。'},
+     {t:'先去关阀门', eff:{water:3, humanity:5, sanity:2},
+      res:'你摸黑找到总阀，拧了三圈。水停了。\n然后你慢慢接，不慌。'},
+     {t:'走开', eff:{sanity:-6}, res:'你走出去两条街，还能听见那个声音。\n像有人在哭。'},
+   ]},
+
+  {id:'van', w:7, cond:()=> S.day>=2,
+   tag:'一辆翻倒的快递车',
+   text:'一辆快递车侧翻在路口，包裹散了半条街。\n大部分是衣服和手机壳。\n有两个箱子贴着“易碎”。',
+   options:[
+     {t:'拆易碎的', chk:'也许有用', eff:{food:2, items:{whisky:1}},
+      res:'一箱是玻璃瓶装的橄榄油。另一箱是威士忌。\n你抱着两瓶酒站在马路中间，笑出了声。'},
+     {t:'全都翻一遍', eff:{food:1, water:1, items:{medkit:1}, sanity:-6},
+      res:'翻了两个小时。\n有用的不多，但你找到一盒没拆封的创可贴。'},
+     {t:'走开', eff:{}, res:'你从包裹堆上跨过去。\n其中一个还在响，是闹钟。'},
+   ]},
+
+  {id:'basement', w:6, cond:()=> S.day>=4,
+   tag:'地下室的积水',
+   text:'这栋楼的地下室灌了半人深的水，黑得像墨。\n水面上漂着一只玩具鸭。\n你听见下面有滴水声。',
+   options:[
+     {t:'下去取水', chk:'感染风险', eff:{water:5, infection:10, sanity:-5},
+      res:'你在水里走了十几步，膝盖以下全湿了。\n上来的时候，小腿上多了一道不知道什么时候划的口子。'},
+     {t:'不下去', eff:{sanity:-3}, res:'你在楼梯口站了一会儿。\n那只鸭子一动不动。'},
+   ]},
+
+  {id:'pizzeria', w:6, cond:()=> S.day>=3 && S.day<=9,
+   tag:'一家还亮着灯的披萨店',
+   text:'披萨店的灯还亮着，门口排着三个人。\n他们很安静，像在等一个正常的晚上。\n炉子还在转。',
+   options:[
+     {t:'排队', eff:{food:3, sanity:14, humanity:6, flag:'pizza'},
+      res:'老板做了四张玛格丽特，一人一张。\n没人问外面怎么了。那一刻，这条街还活着。',
+      quote:'四个人在末日里排队买披萨。没人说话，也没人走。'},
+     {t:'插队', eff:{food:2, humanity:-12, sanity:-4},
+      res:'你抢了一张就走。\n身后的人没有骂你，这比骂你更难受。'},
+     {t:'看了一会儿，走开', eff:{sanity:6}, res:'你站在街对面看了一会儿。\n灯灭了。'},
+   ]},
+
+  /* ================= 危险 ================= */
+  {id:'follow', w:8, cond:()=> S.day>=4,
+   tag:'有人跟着你',
+   text:'你发现有人跟着你。\n已经三条街了。\n你停下，他也停下。',
+   options:[
+     {t:'转身对峙', need:'axe', chk:'也许能吓退', eff:{sanity:8},
+      res:'你转过身，把斧子提在手里。\n他看了两秒，拐进了旁边的巷子。'},
+     {t:'跑', eff:{hp:-6, sanity:-10, water:-1},
+      res:'你跑了六个街区。\n停下来的时候，肺像烧着一样。'},
+     {t:'躲进楼里', eff:{sanity:-6, water:-1},
+      res:'你在楼道里蹲了四十分钟。\n脚步声来了一次，停了，又走了。'},
+   ]},
+
+  {id:'dogs', w:7, cond:()=> S.day>=3,
+   tag:'四条狗',
+   text:'四条狗在路口围着什么东西，正在撕。\n它们抬起头看你，没有叫。\n最小的一条是白的。',
+   options:[
+     {t:'绕路', eff:{sanity:-5}, res:'你贴着墙走过去。\n它们没有追。你听见后面又开始了。'},
+     {t:'扔点吃的', eff:{food:-1, humanity:8, sanity:4, flag:'dogfriend'}, res:'你把半罐豆子倒在地上。\n它们扑过去，白狗被挤到了最外面。'},
+     {t:'冲过去', chk:'会受伤', eff:{wound:1, hp:-8, sanity:-6},
+      res:'你挥着斧子冲。大部分跑开了，白的咬了你一口才松口。'},
+   ]},
+
+  {id:'elevator', w:5, cond:()=> S.day>=2,
+   tag:'停在 7 楼的电梯',
+   text:'电梯停在 7 楼，门开着一条缝。\n里面的灯还亮着。\n地上有一个行李箱。',
+   options:[
+     {t:'掰开门进去', chk:'50%', eff:{food:2, water:2},
+      res:'行李箱里有衣服、药、和一整条没拆的巧克力。\n电梯门在你身后又合上一次。'},
+     {t:'走楼梯', eff:{hp:-4, sanity:-3}, res:'你爬了七层。\n每一层的声控灯都坏了。'},
+     {t:'不管它', eff:{}, res:'你从电梯口走过去。\n灯还亮着，一直亮着。'},
+   ]},
+
+  {id:'fire', w:6, cond:()=> S.day>=6,
+   tag:'街尾的火',
+   text:'街尾一栋楼在烧。\n火光照亮了半条街，也照亮了你的脸。\n这里很久没有这么亮过了。',
+   options:[
+     {t:'靠近取暖', eff:{sanity:10, hp:-5, water:-1},
+      res:'你站在十米外，把手伸向那片热。\n脸被烤得发疼，你还站着。'},
+     {t:'绕开', eff:{sanity:-4}, res:'你绕了三个街区。\n回头的时候，天是红的。'},
+     {t:'去看看有没有人', chk:'危险', eff:{humanity:12, hp:-12, wound:1},
+      res:'你冲进去喊了两声。\n没有人应。出来的时候头发烧焦了一缕。'},
+   ]},
+
+  {id:'snowdoor', w:6, cond:()=> S.weather && S.weather.temp < 0,
+   tag:'门被雪堵住了',
+   text:'早上醒来，门推不开。\n雪堆到了门把手那么高。\n屋里开始变冷。',
+   options:[
+     {t:'挖开', eff:{hp:-4, sanity:-6}, res:'你用一个锅铲挖了四十分钟。\n门开的时候，冷空气一下子灌进来。'},
+     {t:'从窗户翻出去', chk:'会受伤', eff:{wound:1, hp:-8},
+      res:'你从二楼爬下去，落地的时候崴了脚。\n雪很软，但下面有台阶。'},
+   ]},
+
+  /* ================= 人 ================= */
+  {id:'boy', w:7, cond:()=> S.day>=4 && S.day<=11 && !S.flags.boy,
+   tag:'楼梯上的男孩',
+   text:'一个六七岁的男孩坐在楼梯上，脚边放着一个书包。\n他说他在等妈妈，妈妈说去楼上拿东西。\n他已经等了两天。',
+   options:[
+     {t:'带他走', eff:{humanity:20, food:-3, sanity:8, flag:'boy'},
+      res:'他跟你走了。\n一路上他没哭，只是一直回头看那栋楼。'},
+     {t:'给他吃的，留他在这', eff:{food:-1, humanity:6},
+      res:'你把一罐豆子放在他脚边。\n他说了声谢谢，声音很小。'},
+     {t:'走开', eff:{humanity:-18, sanity:-10},
+      res:'你下楼的时候，他在数台阶。\n一、二、三……声音一直跟着你到街上。'},
+   ]},
+
+  {id:'looters', w:6, cond:()=> S.day>=6,
+   tag:'两个人在翻一具尸体',
+   text:'两个人蹲在路边，正在翻一具尸体的口袋。\n他们动作很熟练。\n其中一个抬头看了你一眼。',
+   options:[
+     {t:'一起翻', eff:{food:2, water:1, humanity:-20, flag:'robbed'},
+      res:'你们分了东西。\n走的时候，那个人把尸体的外套也扒了下来。'},
+     {t:'让他们停下', chk:'可能动手', eff:{humanity:14, wound:1, hp:-6},
+      res:'你说“够了”。\n其中一个人推了你一把，然后他们走了。'},
+     {t:'绕开', eff:{humanity:-5, sanity:-4}, res:'你从马路对面走过去。\n没有回头。'},
+   ]},
+
+  {id:'informant', w:6, cond:()=> S.day>=4 && S.day<=12,
+   tag:'卖消息的人',
+   text:'一个男人拦住你，说他哪栋楼里有货。\n“一瓶酒，”他说，“我只要一瓶酒。”\n他的指甲缝是黑的。',
+   options:[
+     {t:'给他酒', need:'whisky', sub:'消耗 威士忌 1', eff:{items:{whisky:-1}, food:3, water:3},
+      res:'他喝了一口，告诉了你一个地址。\n你去了，那里真的有东西。'},
+     {t:'不给，逼他说', chk:'有风险', eff:{food:2, sanity:-8, humanity:-8},
+      res:'你把斧子抵在他胸口。\n他说了。但你也知道，你刚才变成了什么人。'},
+     {t:'拒绝', eff:{sanity:-2}, res:'他耸耸肩，去找下一个人。'},
+   ]},
+
+  {id:'cop', w:5, cond:()=> S.day>=6,
+   tag:'一个还穿着制服的警察',
+   text:'他靠在警车边，腿上全是血。\n手里还握着枪，但握得很松。\n他说：“别过来。”',
+   options:[
+     {t:'给他包扎', need:'medkit', sub:'消耗 急救包 1', eff:{items:{medkit:-1, pistol:1}, humanity:15, flag:'copfriend'},
+      res:'你蹲下来给他缠绷带。\n他没说话，最后把枪塞给了你。\n“别用它抢东西。”'},
+     {t:'听他说话', eff:{humanity:5, sanity:-4}, res:'他说他三天没吃东西了。\n你听着，什么也没给。'},
+     {t:'走开', eff:{humanity:-10}, res:'你走出去很远，才听见一声闷响。\n你没有回头。'},
+   ]},
+
+  {id:'piano', w:5, cond:()=> S.day>=3,
+   tag:'有人在弹钢琴',
+   text:'一栋空房子的二楼，有人在弹钢琴。\n弹得不好，但很认真。\n你在楼下站住了。',
+   options:[
+     {t:'上去看看', eff:{sanity:16, humanity:6, flag:'pianoman'}, res:'是个老头，他说他每天弹一小时，\n“不然这房子就太安静了。”'},
+     {t:'在楼下听完', eff:{sanity:12}, res:'你靠着电线杆听完了整首。\n你不知道曲子的名字，但你记住了。', quote:'你在一栋空房子楼下，听完了一首不知道名字的曲子。'},
+     {t:'走开', eff:{sanity:-2}, res:'琴声跟了你一条街，然后被风盖住了。'},
+   ]},
+
+  {id:'cat', w:5, cond:()=> S.day>=2,
+   tag:'窗台上的猫',
+   text:'一只猫蹲在窗台上，看着你。\n它很干净，干净得不像这个城市的。\n它叫了一声。',
+   options:[
+     {t:'喂它', eff:{food:-1, sanity:12, flag:'cat'}, res:'它吃完，在你脚边蹭了两下。\n那一瞬间你差点哭出来。'},
+     {t:'抱走', eff:{sanity:8, hp:-3, wound:1}, res:'你伸手，它挠了你一下，然后跑了。\n你看着手背上的三道血痕，笑了。'},
+     {t:'走开', eff:{}, res:'你走了。\n走出十几米，它还在那儿看着你。'},
+   ]},
+
+  {id:'missing', w:5, cond:()=> S.day>=9,
+   tag:'墙上的名单',
+   text:'墙上贴着一张手写的名单，密密麻麻。\n第四十几行有一个名字，和你的一模一样。\n有人在旁边打了勾。',
+   options:[
+     {t:'划掉它', eff:{sanity:8}, res:'你借了块碎玻璃，把自己的名字刮掉了。\n刮得很干净。'},
+     {t:'站着看了很久', eff:{sanity:-12, humanity:4}, res:'你把整张名单看了一遍。\n有些人名后面画了圈，有些打了叉。\n你不知道哪个更好。'},
+     {t:'撕下来带走', eff:{sanity:4}, res:'你把那张纸折好，放进背包。\n你说不清为什么。'},
+   ]},
+
+  {id:'fireworks', w:4, cond:()=> S.day>=11,
+   tag:'白天有人放烟花',
+   text:'远处有人在放烟花。\n是白天，天空很灰，烟花的颜色显得很不真实。\n一声，两声，然后停了。',
+   options:[
+     {t:'朝那个方向走', eff:{sanity:15}, res:'你走了一段。\n什么也没找到，但你的脚步轻了一点。'},
+     {t:'躲起来', eff:{sanity:-5}, res:'你钻进楼道。\n烟花的声音在头顶炸开，像有人在敲门。'},
+   ]},
+
+  /* ================= 链条 ================= */
+  {id:'mother', w:30, cond:()=> S.flags.boy && S.day>=7,
+   tag:'一个女人拦住了你',
+   text:'她抓住你的袖子，问有没有见过一个男孩，七岁，背蓝色书包。\n她的嘴唇干得裂开了。\n她知道他最后在哪栋楼。',
+   options:[
+     {t:'带她去找', chk:'要花时间', eff:{humanity:25, food:2, water:2, sanity:10, flag:'reunited'},
+      res:'你们找到了他。\n他还在那级台阶上。她跑过去的时候，他先是愣了一下，然后哭了。\n她把身上所有的东西都塞给了你。'},
+     {t:'告诉她地址，让她自己去', eff:{humanity:10, sanity:4}, res:'她说了声谢谢，转身就跑。\n你没有跟上去。'},
+     {t:'骗她说不认识', eff:{humanity:-22, sanity:-12}, res:'她松开你的袖子，说了句对不起。\n好像是她打扰了你。'},
+   ]},
+
+  {id:'dogreturn', w:30, cond:()=> S.flags.dogfriend && S.day>=6,
+   tag:'那条狗又出现了',
+   text:'你喂过的那条狗站在路中间，冲你叫了两声，然后往前跑几步，回头看你。\n它想让你跟着。',
+   options:[
+     {t:'跟它走', eff:{food:4, water:3, sanity:10},
+      res:'它把你带到一个地下车库的角落。\n那里堆着六个纸箱，全是罐头和水。\n它摇着尾巴看你吃。'},
+     {t:'不跟', eff:{sanity:-4}, res:'你摆了摆手。\n它等了一会儿，自己跑了。'},
+   ]},
+
+  {id:'revenge', w:30, cond:()=> S.flags.robbed && S.day>=8,
+   tag:'他们找上门了',
+   text:'三个人堵在你楼下。\n其中一个是你抢过的。\n“东西拿出来，”他说，“我们不算账。”',
+   options:[
+     {t:'把东西给他们', eff:{food:-4, water:-3, humanity:5, sanity:-6},
+      res:'你把背包倒了一半在地上。\n他们捡起来，走了。没有打你。'},
+     {t:'动手', chk:'会受伤', eff:{wound:1, hp:-16, sanity:-8},
+      res:'你打倒了一个，另外两个把你按在墙上。\n最后你什么也没剩。'},
+     {t:'从后窗跑', eff:{hp:-6, sanity:-6, food:-2},
+      res:'你从三楼的后窗爬到防火梯上。\n包掉了一半。你不敢回头捡。'},
+   ]},
+
+  /* ================= 第二批：城市 ================= */
+  {id:'subway', w:7, cond:()=> S.day>=3,
+   tag:'地铁站入口',
+   text:'地铁入口的台阶往下没入黑暗。\n下面有风，说明是通的。\n你听见很远的地方有水声。',
+   options:[
+     {t:'下去', chk:'很危险', eff:{food:3, water:4, infection:8, sanity:-10},
+      res:'你在站台上找到一个背包，里面有罐头和水。\n黑暗里有什么东西动了一下。你没看清，也不想看清。'},
+     {t:'在入口听一会儿', eff:{sanity:-4}, res:'风从下面上来，带着铁锈味。\n你听了一分钟，走了。'},
+     {t:'走开', eff:{}, res:'你从入口旁边绕过去。\n台阶一直往下，看不见底。'},
+   ]},
+
+  {id:'rooftop', w:6, cond:()=> S.day>=5,
+   tag:'楼顶',
+   text:'你爬上楼顶。\n整座城市趴在下面，一半黑着，一半还亮着。\n风很大，吹得眼睛疼。',
+   options:[
+     {t:'站一会儿', eff:{sanity:14}, res:'你站了很久。\n从这里看，一切都还算安静。'},
+     {t:'找找有没有信号', eff:{sanity:6}, res:'你把手机举过头顶。\n屏幕还是一片空白，但你没放下手。'},
+   ]},
+
+  {id:'church', w:5, cond:()=> S.day>=2,
+   tag:'一扇没关的教堂门',
+   text:'教堂的门开着，里面点着蜡烛。\n有人在低声说话。\n没有人拦你。',
+   options:[
+     {t:'进去坐一会儿', eff:{sanity:18, humanity:5}, res:'你在最后一排坐下。\n没有人问你来做什么，也没有人赶你走。'},
+     {t:'拿走供桌上的罐头', eff:{food:2, humanity:-15, sanity:-4},
+      res:'你拿了两个就走。\n背后没有声音，但你走得很急。'},
+   ]},
+
+  {id:'atm', w:6, cond:()=> S.day>=3,
+   tag:'有人在撬取款机',
+   text:'两个人正用撬棍撬一台取款机，已经撬开一半。\n其中一个回头看你。\n“兄弟，一起？”',
+   options:[
+     {t:'一起撬', eff:{food:2, sanity:-4, humanity:-5},
+      res:'你们把机器放倒，里面除了钱什么也没有。\n但他们在隔壁店里翻了点吃的，分了你一份。'},
+     {t:'走开', eff:{sanity:2}, res:'你摇了摇头。\n钱现在是最没用的东西。'},
+   ]},
+
+  {id:'stroller', w:5, cond:()=> S.day>=3,
+   tag:'一辆婴儿车',
+   text:'一辆婴儿车停在路中间，盖着毯子。\n周围很安静。\n你没有听见哭声。',
+   options:[
+     {t:'掀开毯子', chk:'你不敢', eff:{sanity:-14, humanity:5},
+      res:'里面是几件叠好的衣服和半罐奶粉。\n没有人。\n你在那儿站了很久，才想起来要走。'},
+     {t:'绕过去', eff:{sanity:-6}, res:'你从旁边绕过去。\n走出很远，才敢呼吸。'},
+   ]},
+
+  {id:'phonebooth', w:5, cond:()=> S.weather && S.weather.temp < 5,
+   tag:'雨里的电话亭',
+   text:'电话亭的玻璃上全是水。\n听筒挂在半空，来回晃。\n你走进去，把它拿起来。\n里面是忙音。',
+   options:[
+     {t:'拨一个号码', eff:{sanity:8, humanity:6},
+      res:'你拨了家里的号码。\n忙音。\n但你还是对着听筒说了一句：“我没事。”', quote:'你对着忙音说了一句：我没事。'},
+     {t:'听一会儿忙音', eff:{sanity:-6}, res:'那声音很规律，像某种心跳。\n你听了两分钟，挂上了。'},
+   ]},
+
+  {id:'clerk', w:6, cond:()=> S.day>=2,
+   tag:'趴在收银台上的店员',
+   text:'他趴在收银台上，像是睡着了。\n胸口的工牌写着“李明”。\n抽屉是开的，里面还有钱。',
+   options:[
+     {t:'拿走抽屉里的东西', eff:{food:3, water:2, humanity:-5},
+      res:'你没动那些钱。\n货架后面还有两箱没拆的矿泉水。'},
+     {t:'把工牌摘下来', eff:{humanity:12, sanity:4},
+      res:'你把工牌摘下来，放进了自己的口袋。\n你不知道为什么，但你觉得该有人记得他叫李明。', quote:'你把一个陌生人的工牌放进了口袋。他叫李明。'},
+     {t:'走开', eff:{}, res:'你轻轻地退出去，把门带上。'},
+   ]},
+
+  {id:'kite', w:4, cond:()=> S.day>=4,
+   tag:'一只风筝',
+   text:'天上有一只风筝，线挂在一栋楼的窗框上。\n红色的，还在风里抖。\n不知道是谁放的，也不知道放了多久。',
+   options:[
+     {t:'看着它', eff:{sanity:10}, res:'你仰着头看了一会儿。\n脖子酸了，你还想看。'},
+     {t:'把线解开', eff:{hp:-4, sanity:8}, res:'你爬了两层，把线解开了。\n风筝飞走了，很快就看不见了。'},
+   ]},
+
+  {id:'light', w:5, cond:()=> S.day>=2,
+   tag:'还在工作的红绿灯',
+   text:'整条街只有它还亮着。\n红灯，绿灯，黄灯，循环。\n没有车。',
+   options:[
+     {t:'等一次绿灯', eff:{sanity:8}, res:'你站在路口。\n红灯灭了，绿灯亮起来。\n然后你走过去。'},
+     {t:'砸掉它', eff:{sanity:-6, hp:-3}, res:'你捡起一块砖。\n绿灯碎的时候，那条街彻底安静了。'},
+   ]},
+
+  {id:'shoe', w:4, cond:()=> S.day>=3,
+   tag:'一只鞋',
+   text:'路中间有一只童鞋，红色的，鞋带还系着。\n另一只不在附近。\n你走了两条街，还在想它。',
+   options:[
+     {t:'回头找另一只', eff:{sanity:-6, hp:-2}, res:'你回去找了一百米。\n没有。你把它捡起来，放在路边的台阶上。'},
+     {t:'继续走', eff:{sanity:-3}, res:'你没有回头。\n但它一直跟着你，跟了一整天。'},
+   ]},
+
+  {id:'books', w:4, cond:()=> S.day>=2,
+   tag:'一箱书',
+   text:'一个纸箱倒在路边，书撒了一地。\n大部分被雨泡烂了。\n有一本还是干的：《野外的三十种活法》。',
+   options:[
+     {t:'带走它', eff:{sanity:10}, res:'你坐在台阶上读了四十页。\n里面说，人可以七天不吃饭，但撑不过三天没有水。\n你想，这书来晚了。', quote:'书里说：人可以七天不吃饭，但撑不过三天没有水。'},
+     {t:'放回箱子', eff:{sanity:4}, res:'你把散落的书一本本放回去，把箱子摆正。'},
+   ]},
+
+  {id:'firedoor', w:5, cond:()=> S.day>=4,
+   tag:'消防通道的门',
+   text:'消防通道的门被铁链锁着，链子很新。\n你听见门后有呼吸声。\n不止一个人。',
+   options:[
+     {t:'敲三下', chk:'不知道会怎样', eff:{humanity:10, food:2},
+      res:'很久之后，门开了一条缝。\n一只手递出来两罐东西，然后门关上了。\n整个过程没有人说话。'},
+     {t:'撬开', need:'axe', eff:{food:4, water:2, wound:1},
+      res:'链条断的时候，里面的人后退了三步。\n你拿了两箱东西就走。他们没敢拦你。'},
+     {t:'走开', eff:{sanity:-4}, res:'你轻轻走开，脚步比来的时候更轻。'},
+   ]},
+
+  /* ================= 第二批：状态事件 ================= */
+  {id:'fever', w:20, cond:()=> S.infection>=45,
+   tag:'你的身体',
+   text:'你开始发冷，然后发热。\n牙齿在打颤，手心全是汗。\n感染在往上走。',
+   options:[
+     {t:'吃抗生素', need:'antibiotic', sub:'消耗 抗生素 1', eff:{items:{antibiotic:-1}, infection:-45, sanity:6},
+      res:'药片卡在喉咙里，你干咽了两次才下去。\n半小时后，颤停了。'},
+     {t:'用威士忌顶着', need:'whisky', sub:'消耗 威士忌 1', eff:{items:{whisky:-1}, sanity:5, hp:-3},
+      res:'酒让你暖了一会儿。\n也就是一会儿。'},
+     {t:'硬扛', eff:{hp:-10, sanity:-8, infection:6}, res:'你裹着毯子抖了一夜。\n天亮的时候，你还在。只是还在。'},
+   ]},
+
+  {id:'halluc', w:20, cond:()=> S.sanity<=30,
+   tag:'你听见有人叫你的名字',
+   text:'很轻，像是从楼上传来的。\n你知道这栋楼里没有别人。\n你又听见了一次。',
+   options:[
+     {t:'上楼看看', chk:'危险', eff:{sanity:-12, hp:-6, wound:1},
+      res:'你在楼梯上摔了一跤，膝盖磕在棱上。\n楼上什么也没有，只有一扇开着的窗。'},
+     {t:'坐下来数呼吸', eff:{sanity:10, hp:-2},
+      res:'你坐在地上，数自己的呼吸。\n数到一百的时候，那个声音停了。'},
+     {t:'喝一口酒', need:'whisky', sub:'消耗 威士忌 1', eff:{items:{whisky:-1}, sanity:16},
+      res:'酒下去，世界安静了一点。\n安静得让你有点害怕。'},
+   ]},
+
+  {id:'bleed', w:20, cond:()=> S.hp<=35 && S.hp>0,
+   tag:'血',
+   text:'你低头，看见血从袖口滴到地上。\n你不知道是什么时候弄的。\n腿有点站不稳。',
+   options:[
+     {t:'包扎', need:'medkit', sub:'消耗 急救包 1', eff:{items:{medkit:-1}, hp:25, infection:-15, wound:-1},
+      res:'你把自己缠成了一个包裹。\n血止住了。手还在抖，但血止住了。'},
+     {t:'坐下歇一会儿', eff:{hp:-8, sanity:-6}, res:'你靠着墙坐下。\n再站起来的时候，天已经黑了。'},
+   ]},
+
+  {id:'thirst', w:25, cond:()=> S.thirst<=0 || (S.items.water||0)===0 && S.thirst<30,
+   tag:'没有水',
+   text:'你的舌头粘在上颚上。\n你开始想一些很奇怪的东西：雨、游泳池、冰箱里的冰块。\n你得找水。',
+   options:[
+     {t:'现在就去翻楼', chk:'立刻出发', eff:{water:3, hp:-5, sanity:-4},
+      res:'你翻了三栋楼，找到两瓶半。\n回来的时候，腿是软的，但你还站着。'},
+     {t:'喝自己的尿', chk:'没用，但能撑', eff:{water:1, sanity:-14, infection:8},
+      res:'你做了。\n然后你坐在那里，很久没有动。'},
+   ]},
+
+  {id:'starve', w:25, cond:()=> S.hunger<=0 || (S.items.ration||0)===0 && S.hunger<30,
+   tag:'饿',
+   text:'你已经两天没正经吃过东西了。\n看东西开始发白，边缘有黑点在动。\n你翻遍了背包，只找到一点盐。',
+   options:[
+     {t:'去翻垃圾桶', eff:{food:2, sanity:-10, infection:5},
+      res:'你在一家餐厅后巷的桶里找到半袋面包。\n它长了一点绿毛。你把绿的掰掉，吃了。'},
+     {t:'嚼皮带', eff:{food:1, sanity:-6, hp:-4},
+      res:'你煮了两个小时的皮带。\n它没有任何味道，但你觉得自己在吃饭。'},
+   ]},
+
+  {id:'woundrot', w:18, cond:()=> S.wound>=2,
+   tag:'伤口在化脓',
+   text:'绷带拆下来的时候，味道先出来了。\n边上是黄的。\n你知道这意味着什么。',
+   options:[
+     {t:'清创', need:'medkit', sub:'消耗 急救包 1', eff:{items:{medkit:-1}, infection:-30, wound:-1, hp:-5},
+      res:'你咬着毛巾，用刀尖把那一层刮掉。\n疼得眼前全白。但刮干净了。'},
+     {t:'用酒冲', need:'whisky', sub:'消耗 威士忌 1', eff:{items:{whisky:-1}, infection:-12, sanity:-6},
+      res:'酒倒上去的时候，你叫出了声。\n这条街上没有别人听见。'},
+     {t:'不管它', eff:{infection:10, sanity:-5}, res:'你把绷带缠回去，缠得更紧了一点。'},
+   ]},
+
+  /* ================= 第二批：连锁 ================= */
+  {id:'piano2', w:35, cond:()=> S.flags.pianoman && S.day>=9,
+   tag:'那栋房子',
+   text:'你路过那栋房子。\n琴声没有了。\n门开着。',
+   options:[
+     {t:'进去看看', eff:{humanity:10, sanity:-8, food:3, items:{whisky:1}},
+      res:'他坐在琴凳上，头低着，像是睡着了。\n桌上留着一张纸："谢谢你听我弹完。"\n桌下有一箱食物。', quote:'桌上留着一张纸：谢谢你听我弹完。'},
+     {t:'不进去', eff:{sanity:-4}, res:'你在门口站了一会儿。\n然后你走了，没有回头。'},
+   ]},
+
+  {id:'cop2', w:30, cond:()=> S.flags.copfriend && S.day>=9,
+   tag:'一辆空警车',
+   text:'一辆警车停在路口，车门开着。\n车里没有人。\n副驾上放着一个纸袋，上面写着一行字。',
+   options:[
+     {t:'打开纸袋', eff:{food:3, water:3, items:{medkit:1}},
+      res:'里面有压缩饼干、水，和一个急救包。\n纸条上写着："我往北走了。"', quote:'纸条上写着：我往北走了。'},
+     {t:'不拿', eff:{humanity:8, sanity:2}, res:'你把纸袋放回原位，替他关上了车门。'},
+   ]},
+
+  {id:'pizza2', w:25, cond:()=> S.flags.pizza && S.day>=10,
+   tag:'那家披萨店',
+   text:'披萨店烧了。\n招牌掉在地上，炉子是黑的。\n门口还摆着那张折叠椅。',
+   options:[
+     {t:'翻废墟', chk:'也许有吃的', eff:{food:2, hp:-4, sanity:-6},
+      res:'你找到半袋面粉和两个没烧透的罐头。\n灰落在你肩膀上，像雪。'},
+     {t:'把椅子扶起来', eff:{sanity:8, humanity:8},
+      res:'你把折叠椅扶正，摆回门口。\n不知道为什么，这件事很重要。'},
+   ]},
+
+  {id:'cat2', w:25, cond:()=> S.flags.cat && S.day>=7,
+   tag:'猫又来了',
+   text:'猫蹲在门口，嘴里叼着什么东西。\n它放下，看了你一眼，走了。\n是一只死老鼠。',
+   options:[
+     {t:'……收下', eff:{sanity:12, food:1},
+      res:'你把老鼠扔了，但你把这件事记住了。\n它以为你在挨饿。'},
+     {t:'跟着它', eff:{sanity:8, water:2},
+      res:'它把你带到隔壁单元的水龙头边上。\n水还在滴。它蹲在旁边看你接水。'},
+   ]},
+
+  /* ================= 第三批：城市碎片 ================= */
+  {id:'coldroom', w:7, cond:()=> S.day>=4,
+   tag:'超市的冷库',
+   text:'冷库的门虚掩着，里面还是冷的。\n货架上整整齐齐码着冻肉和纸箱。\n压缩机的声音已经停了。',
+   options:[
+     {t:'进去搬', chk:'门可能会关', eff:{food:9, water:2, hp:-6, sanity:-8},
+      res:'你搬了八趟，把能拿的都拿了。\n出来的时候门自己合上了，你用手指抠住门缝才拉开。'},
+     {t:'只拿门口两箱', eff:{food:4, sanity:-2},
+      res:'你只拿了门口的两箱，用脚抵着门。\n压缩机的声音彻底停了。'},
+     {t:'不进去', eff:{sanity:-3}, res:'你看着那些冻肉，把门带上了。\n里面还是冷的。'},
+   ]},
+
+  {id:'er', w:6, cond:()=> S.day>=5,
+   tag:'医院 · 急诊室',
+   text:'急诊室的灯还亮着，说明发电机还在转。\n地上有拖拽的痕迹，从门口一直延伸到走廊深处。\n药柜在分诊台后面。',
+   options:[
+     {t:'冲进去拿药', chk:'感染风险极高', effFn:()=>({items:{medkit:2,antibiotic:2}, infection: S.items.mask?8:25, sanity:-10}),
+      res:'你拿到两个急救包和两板抗生素。\n走廊深处有声音，你没有回头看。'},
+     {t:'先看地上的痕迹', chk:'也许能避开', eff:{items:{medkit:1,antibiotic:1}, infection:8},
+      res:'痕迹通向楼梯间，绕开了药柜。\n你从另一边过去，只拿了一点。'},
+     {t:'走开', eff:{sanity:-5}, res:'你退了出去。\n那盏灯还亮着。'},
+   ]},
+
+  {id:'lostbag', w:7,
+   tag:'路中间的一个背包',
+   text:'一个登山包放在马路中间，拉链开着。\n周围没有人。\n像是有人刚刚放下，然后走了。',
+   options:[
+     {t:'拿了就走', chk:'40% 是陷阱',
+      gamble:{p:.6,
+        win:{eff:{food:5, water:3, items:{medkit:1}}, res:'里面有四罐午餐肉、三瓶水，还有一个急救包。\n你背上它就走。'},
+        lose:{eff:{hp:-20, lossPct:{food:.2}}, res:'你弯腰的时候，后脑挨了一下。\n再站起来，包不见了，你的东西也少了。'}}},
+     {t:'踢一脚', eff:{sanity:-3}, res:'你踢了一脚。\n包倒了，什么也没发生。你还是没敢拿。'},
+     {t:'绕开', eff:{}, res:'你绕开了它。\n走出很远，还在想那个包。'},
+   ]},
+
+  {id:'shelter', w:6, cond:()=> S.day>=6,
+   tag:'防空洞入口',
+   text:'一扇铁门上写着“民防”。\n门半开着，里面是黑的，有风。\n风是干净的。',
+   options:[
+     {t:'下去睡一整天', eff:{hp:14, sanity:10, food:-2, water:-2},
+      res:'你在里面睡了一整天。\n没有风，没有声音，没有人在敲门。\n出来的时候，天已经黑了。'},
+     {t:'只探一下', eff:{sanity:4, hp:-2},
+      res:'你打着手电走了二十米，看见一排折叠床。\n床上还有毯子。'},
+   ]},
+
+  {id:'camp', w:7, cond:()=> S.day>=5,
+   tag:'天桥下的营地',
+   text:'七八个人围着两个汽油桶烧火。\n他们看见你，没有站起来，也没有赶你走。\n有个女人往旁边挪了挪，空出一个位置。',
+   options:[
+     {t:'坐下来', eff:{sanity:16, humanity:8, food:-1},
+      res:'你坐下来，他们把一缸热水递给你。\n没有人问你的名字，也没有人问你要去哪。'},
+     {t:'用东西换水', eff:{food:-2, water:4},
+      res:'你用两罐豆子换了一壶水。\n他们收了，还多给了你半包盐。'},
+     {t:'不靠近', eff:{sanity:-4}, res:'你从桥上走过去。\n火光在下面，很小，很暖。'},
+   ]},
+
+  {id:'graffiti', w:5,
+   tag:'一整面墙的涂鸦',
+   text:'整面墙被写满了。\n有名字、有日期、有箭头，还有一个很大的“别往北”。\n最新的那一行墨迹还没干。',
+   options:[
+     {t:'跟着箭头走一段', eff:{sanity:10, hp:-4},
+      res:'箭头指向南边，一路指到码头附近的街区。\n你记住了这条路。'},
+     {t:'在墙上写下自己的名字', eff:{sanity:12, humanity:5},
+      res:'你找了块炭，在最下面写了一行。\n写完，你觉得自己好像被记住了。',
+      quote:'你在一整面墙的最下面，写下了自己的名字。'},
+   ]},
+
+  {id:'bike', w:5, cond:()=> S.day>=7,
+   tag:'一辆没锁的自行车',
+   text:'一辆自行车靠在墙边，链子没锁。\n轮胎是满的。\n这个城市现在最不缺的就是路，最缺的是力气。',
+   options:[
+     {t:'骑走', eff:{progress:1, hp:-4},
+      res:'你骑了整整一个下午。\n风很大，你很久没有这么快过了。'},
+     {t:'拆下车链当绳子', eff:{items:{rope:1}, sanity:-2},
+      res:'你拧了二十分钟，手上全是油。\n至少多了一根绳子。'},
+     {t:'不管它', eff:{}},
+   ]},
+
+  {id:'beer', w:5,
+   tag:'一箱啤酒',
+   text:'便利店后门堆着一箱啤酒，玻璃瓶的，没碎。\n标签上写着“限购两箱”。\n现在没人限购了。',
+   options:[
+     {t:'喝一瓶', eff:{sanity:14, hp:-2},
+      res:'你坐在马路牙子上喝完了一瓶。\n有点苦，但你想起了很多事。'},
+     {t:'全搬走', eff:{items:{whisky:3}, sanity:4},
+      res:'你把整箱搬回了住处。\n这东西现在比钱好使。'},
+   ]},
+
+  {id:'funeral', w:4, cond:()=> S.weather && S.weather.temp < 6,
+   tag:'雨里的葬礼',
+   text:'几个人在街心花园里挖坑。\n坑边躺着一个人，裹着床单。\n他们看见你，停下了手里的铲子。',
+   options:[
+     {t:'过去帮忙', eff:{humanity:15, sanity:6, hp:-4},
+      res:'你接过铲子挖了半个小时。\n没有人说话。填土的时候，有个人说了句“谢谢”。'},
+     {t:'站着看一会儿', eff:{sanity:-4, humanity:3}, res:'你站在雨里看完了整个过程。'},
+     {t:'走开', eff:{humanity:-8, sanity:-4}, res:'你低着头快步走过去。\n铲子声在你身后响了起来。'},
+   ]},
+
+  {id:'barber', w:5,
+   tag:'一家还开着的理发店',
+   text:'理发店的转灯还在转，红白蓝。\n门口贴着“只收现金”。\n里面有人在剪头发。',
+   options:[
+     {t:'进去剪一个', eff:{sanity:18, items:{ration:-1}},
+      res:'你付了一罐豆子，剪了个头。\n镜子里的人有点陌生。你已经很久没这样看过自己了。'},
+     {t:'在门口看一会儿', eff:{sanity:8},
+      res:'你看着里面的人剪完，付钱，走人。\n转灯还在转。'},
+   ]},
+
+  {id:'pigeon', w:4,
+   tag:'一只鸽子',
+   text:'一只鸽子落在你脚边，歪着头看你。\n它的一条腿是瘸的。\n它不怕人。',
+   options:[
+     {t:'掰一点面包给它', eff:{food:-1, sanity:10, humanity:5},
+      res:'它啄得很慢。\n你蹲在那儿看了很久。'},
+     {t:'抓住它', chk:'也许能吃', eff:{food:1, sanity:-10, humanity:-8},
+      res:'你抓住了它。它在你手里挣了两下。\n后来你吃了它。'},
+   ]},
+
+  {id:'tapwater', w:6, cond:()=> S.day>=3,
+   tag:'楼道里的一桶水',
+   text:'楼道的水管在滴水，下面接了个桶。\n桶满了，正在往外溢。\n这栋楼里应该还有人。',
+   options:[
+     {t:'把桶搬走', eff:{water:5, humanity:-5},
+      res:'你把桶搬走了。\n走到楼下，你听见有人在上面喊。'},
+     {t:'敲门问能不能分一点', eff:{water:3, humanity:8},
+      res:'开门的是个老人。他没说话，指了指桶，又指了指你手里的空瓶。'},
+     {t:'不碰', eff:{sanity:-2}, res:'你从桶边走过去。\n水滴在地上的声音，你跟了一条街。'},
+   ]},
+
+  {id:'ashfall', w:8, cond:()=> S.day>=5,
+   tag:'灰雾',
+   text:'雾从地铁口漫上来，贴着地面走。\n颜色不对——不是白，是灰绿。\n闻起来像铁锈和糖。\n你必须穿过这条街。',
+   options:[
+     {t:'戴上防毒面具', need:'mask', eff:{infection:5, sanity:2},
+      res:'面具里全是你自己的呼吸声。\n你看不见自己的脚，但你走过去了。'},
+     {t:'屏住呼吸冲过去', chk:'感染风险极高', eff:{infection:35, hp:-8, sanity:-6},
+      res:'你跑了四十秒。\n到街对面的时候，肺像烧起来了。'},
+     {t:'绕路', eff:{food:-2, sanity:-5},
+      res:'你绕了六个街区。\n回来的时候，雾已经散了。'},
+   ]},
+
+  {id:'fireescape', w:6, cond:()=> S.day>=5,
+   tag:'消防梯',
+   text:'唯一通向外面的消防梯断了一截。\n下面是四层楼的高度。\n你手里有什么，决定你怎么下去。',
+   options:[
+     {t:'用绳索垂降', need:'rope', eff:{sanity:4, hp:-2},
+      res:'你把绳子系在暖气片上，一点一点滑下去。\n落地的时候，手心全是汗。'},
+     {t:'徒手攀下去', chk:'可能摔伤',
+      gamble:{p:.5,
+        win:{eff:{hp:-3}, res:'你抓着断口爬了下去。\n膝盖蹭破了，但人没事。'},
+        lose:{eff:{hp:-22, wound:1}, res:'中途那块铁皮脱了。\n你摔在垃圾箱上，左边肋骨响了一声。'}}},
+     {t:'今天不出去', eff:{sanity:-4, food:-1},
+      res:'你把窗户关上。\n楼道里的空气是闷的，但至少不会摔死。'},
+   ]},
+];
+
+RANDOM_EVENTS.forEach((e,i)=>{ if(!e.id) e.id='r'+i; if(e.w===undefined) e.w=8; });
+
+/* ============================================================
+   危机事件：每 3 天一次，损失是百分比 / 清零 / 进度倒退级别
+   ============================================================ */
+const CRISES = [
+  {id:'c_break', w:10, crisis:true, cond:()=> S.day>=5 && S.day<=8,
+   tag:'危机 · 破门',
+   text:'凌晨三点，门被撞了一下。\n然后是第二下。\n门外有三个人，其中一个腰里别着枪。\n“开门。我们知道你在里面。”',
+   options:[
+     {t:'交出一半', chk:'损失一半物资', eff:{lossPct:{food:.5,water:.5}, humanity:-5},
+      res:'你把一半的东西从门缝塞出去。\n他们数了数，走了。\n你坐在地上，看着剩下的一半。'},
+     {t:'抄起斧子', need:'axe', chk:'可能受伤', eff:{hp:-14, humanity:5, sanity:5},
+      res:'你拉开门，一斧子劈在第一个人的肩膀上。\n他们退了。你的手在抖，但门守住了。'},
+     {t:'举枪对峙', need:'pistol', chk:'不受伤 · 人性 -10', eff:{humanity:-10, sanity:5},
+      res:'你举起枪，没有开。\n三个人在门口站了两秒，退下楼去。\n你关上门，手在抖——不是因为怕。'},
+     {t:'赤手空拳', chk:'可能致命', eff:{hp:-28, lossPct:{food:.3,water:.3}, wound:1},
+      res:'你扑上去，被枪托砸在太阳穴上。\n醒来的时候门开着，东西少了一半。'},
+   ]},
+
+  {id:'c_fire', w:9, crisis:true, cond:()=> S.day>=7 && S.day<=11,
+   tag:'危机 · 起火了',
+   text:'楼下在烧。烟从地板缝里往上爬。\n你有十分钟。\n背包在门边，柜子里还有存货。',
+   options:[
+     {t:'抢东西', chk:'会呛伤', eff:{hp:-14, lossPct:{food:.3,water:.3}},
+      res:'你冲回去两次，抱出来几箱东西。\n第三次的时候，天花板塌了半边。'},
+     {t:'立刻走', chk:'全丢', eff:{wipe:['ration','water'], hp:-5},
+      res:'你抓起背包就跑，一直跑到河边。\n回头的时候，那栋楼已经看不见窗户了。\n柜子里的东西，全在火里。'},
+     {t:'湿毛巾冲一次', eff:{hp:-16, lossPct:{food:.5,water:.5}},
+      res:'你把毛巾浸湿，捂住口鼻，进去抱了一趟。\n出来的时候，你吐了。'},
+   ]},
+
+  {id:'c_storm', w:9, crisis:true, cond:()=> S.day>=9 && S.weather && S.weather.temp < 2,
+   tag:'危机 · 暴风雪',
+   text:'气温在两个小时里掉了十几度。\n窗玻璃上结了冰花，风在楼道里叫。\n今晚不取暖，就是死。',
+   options:[
+     {t:'把燃料全烧了', need:'fuel', chk:'燃料清零', eff:{items:{fuel:-999}, sanity:5},
+      res:'你把所有汽油都倒进铁盆里，点着。\n火很小，但你活过了这一夜。'},
+     {t:'烧家具', eff:{hp:-16, sanity:-8},
+      res:'你把椅子劈了，把书架拆了。\n烟很呛，但你活过了这一夜。'},
+     {t:'硬扛', chk:'非常危险', eff:{hp:-30, infection:15},
+      res:'你把所有衣服穿在身上，缩在墙角抖到天亮。\n手指有两根失去了知觉。'},
+   ]},
+
+  {id:'c_market', w:8, crisis:true, cond:()=> S.day>=6 && S.day<=12,
+   tag:'危机 · 黑市',
+   text:'一个男人在桥洞底下拉住你，声音很低。\n“船票。最后一张。”\n他要价是能装满你半个背包的东西。',
+   options:[
+     {t:'用物资换', chk:'可能是假的', eff:{items:{ration:-3}},
+      gamble:{p:.5,
+        win:{eff:{progress:1}, res:'他把一张手写的纸塞给你，上面盖着红十字会的章。\n“17 号码头，别迟到。”'},
+        lose:{res:'第二天早上，桥洞底下没有人。\n只有一堆烧过的纸。'}}},
+     {t:'抢他', chk:'风险极高',
+      gamble:{p:.3,
+        win:{eff:{progress:1, humanity:-30}, res:'你把他按在墙上，摸走了那张纸。\n他没有反抗，只是看着你。'},
+        lose:{eff:{hp:-30, humanity:-30, wound:1}, res:'他比你想的快。刀刃从你肋下过去。\n等你站起来，他已经没影了。'}}},
+     {t:'不买', eff:{sanity:-3}, res:'你摇了摇头。\n他也不纠缠，转身去找下一个人。'},
+   ]},
+
+  {id:'c_horde', w:9, crisis:true, cond:()=> S.day>=10,
+   tag:'危机 · 尸潮',
+   text:'夜里，楼下的街道开始有声音。\n不是一辆车，是几百只脚。\n他们在往这栋楼涌。',
+   options:[
+     {t:'守门', chk:'重伤，但有收获', effFn:()=>({hp: (S.items.pistol?7:14)*-1, defense:-2, food:4}),
+      res:'你把楼道堵死，守到天亮。\n他们退走以后，门外留下两个背包。\n你的肋骨断了一根。'},
+     {t:'放弃据点，往南跑', chk:'有绳索少丢一半', effFn:()=>{ const p = S.items.rope?0.25:0.5; return {progress:1, lossPct:{food:p,water:p}, hp:-10, defenseSet:0}; },
+      res:'你从后窗翻出去，什么都没带全。\n跑到天亮，你比原计划更靠近海边了。'},
+     {t:'躲进地下室', eff:{hp:-10, sanity:-15, food:-2},
+      res:'你在黑暗里蹲了一整夜，听着头顶的脚步。\n天亮了。你少了一天的粮食。'},
+   ]},
+
+  {id:'c_fever', w:12, crisis:true, cond:()=> S.infection>=40,
+   tag:'危机 · 高烧',
+   text:'半夜你被自己的热度烫醒。\n衣服全湿了，牙齿在打战。\n你知道感染跳到哪了，你不敢去想。',
+   options:[
+     {t:'把抗生素全吃了', need:'antibiotic', eff:{items:{antibiotic:-999}, infection:-60, sanity:6},
+      res:'你把整板药都吞了下去。\n两个小时后，热度退了。你躺在湿透的床单上，活着。'},
+     {t:'吃一份，剩下的留着', need:'antibiotic', eff:{items:{antibiotic:-1}, infection:-30, hp:-20},
+      res:'你只吃了一片，把剩下的塞回口袋。\n烧退了一半，人还是虚的。'},
+     {t:'硬扛', chk:'非常危险', eff:{infection:10, hp:-20},
+      res:'你裹着毯子发抖，觉得自己在往下沉。\n天亮的时候，你还在。'},
+   ]},
+
+  {id:'c_collapse', w:9, crisis:true, cond:()=> S.day>=8 && S.day<=12,
+   tag:'危机 · 塌方',
+   text:'去码头的隧道塌了。\n钢筋从混凝土里伸出来，像折断的手指。\n你得决定怎么过去。',
+   options:[
+     {t:'绕远路', eff:{progress:-1, hp:-10},
+      res:'你绕了整整一天。\n回到大路上时，你发现自己比昨天更靠北了。'},
+     {t:'爬废墟', chk:'50%（有绳索 85%）',
+      gamble:{p:.5, pRope:.85,
+        win:{eff:{hp:-8}, res:'你手脚并用爬了过去。\n膝盖破了，但方向没错。'},
+        lose:{eff:{hp:-28, wound:1}, res:'一块水泥板塌下来，压住你的小腿。\n你爬出来的时候，裤腿是红的。'}}},
+     {t:'等一天，看有没有人清障', eff:{food:-4, sanity:-6},
+      res:'你在隧道口等了一天。\n没有人来。'},
+   ]},
+
+  {id:'c_betray', w:12, crisis:true, cond:()=> S.flags.opened && S.day>=8,
+   tag:'危机 · 少了一个人',
+   text:'早上醒来，玄关是空的。\n你收留的那个人不见了。\n背包被翻开，摊在地上。',
+   options:[
+     {t:'追出去', eff:{hp:-10, lossPct:{food:.2,water:.2}},
+      res:'你在三条街外追上他。\n他把东西扔在地上跑了。你捡回来一部分。'},
+     {t:'认了', eff:{lossPct:{food:.4,water:.4}, humanity:-10},
+      res:'你没有追。\n你坐在门口，把剩下的东西重新数了一遍。'},
+     {t:'从此不再收留任何人', eff:{humanity:-20, sanity:-15, flag:'lonewolf'},
+      res:'你把门反锁了两道。\n从今天起，谁敲都不开。'},
+   ]},
+
+  {id:'c_quarantine', w:8, crisis:true, cond:()=> S.day>=9,
+   tag:'危机 · 隔离区',
+   text:'唯一一条近路穿过一栋公寓。\n门上贴着生物危害的标志，封条已经断了。\n里面很安静，安静得不对。',
+   options:[
+     {t:'直接穿过去', chk:'感染风险极高', eff:{infection:32, hp:-10},
+      res:'你屏着呼吸走了六层楼。\n墙上、地上、天花板上，都是同一个人的手印。'},
+     {t:'戴着面具过', need:'mask', eff:{infection:10, hp:-5},
+      res:'面具里的空气是自己的味道。\n你走了六层楼，一步没停。'},
+     {t:'绕三天', eff:{progress:-2, food:-4},
+      res:'你绕了很远。\n三天后回到原路，你已经落后了。'},
+   ]},
+
+  {id:'c_last', w:99, crisis:true, cond:()=> S.day>=13,
+   tag:'危机 · 最后一班',
+   text:'第 13 天的晚上，收音机突然响了。\n“撤离船提前靠岸。今晚。只等两个小时。”\n你现在的位置，离码头还有一段路。',
+   options:[
+     {t:'立刻走，什么都不要了', eff:{progress:2, wipe:['ration','water'], hp:-15},
+      res:'你抓起背包就跑，把柜子、水桶、所有囤下来的东西全留在原地。\n跑到码头的时候，船还在。'},
+     {t:'按原计划，明天再走', eff:{sanity:-8},
+      res:'你坐在黑暗里，听着收音机里的杂音。\n你说服自己：明天还有一班。'},
+     {t:'赌一把，先去探路', chk:'60%',
+      gamble:{p:.6,
+        win:{eff:{progress:1}, res:'你摸黑走到码头，确认了船位。\n回来的时候，天快亮了。'},
+        lose:{eff:{sanity:-10, hp:-8}, res:'你在码头等到天亮。\n什么也没有。'}}},
+   ]},
+];
+
+function pickCrisis(){
+  if(S.day===13) return CRISES.find(e=>e.id==='c_last');
+  if([6,9,12].indexOf(S.day) < 0) return null;
+  const pool = CRISES.filter(e => e.id!=='c_last' && S.used.indexOf(e.id)<0 && (!e.cond || e.cond()));
+  if(!pool.length) return null;
+  let tot=0; pool.forEach(e=>tot+=(e.w||8));
+  let r = Math.random()*tot;
+  for(const e of pool){ r -= (e.w||8); if(r<=0) return e; }
+  return pool[0];
+}
+
+/* ============================================================
+   结束
+   ============================================================ */
+function die(cause){ S.cause=cause; S.ending='dead'; finishRun(); }
+
+function finishRun(){
+  const alive = S.day>END_DAY && S.hp>0;
+  let ending, endingName, bonus;
+  if(alive && S.progress>=3){ ending='escape'; endingName = S.humanity>=20?'一起走的人':'一个人的撤离点'; bonus = S.humanity>=30?800:500; }
+  else if(alive){ ending='missed'; endingName='错过最后一班船'; bonus=300; }
+  else { ending='dead'; endingName='城市的一部分'; bonus=0; }
+  if(!S.cause) S.cause = '外伤';
+
+  const day = Math.min(S.day, END_DAY);
+  const gap = END_DAY - day;                        // 差几天
+  const score = Math.round(day*100 + bonus + S.humanity*2 + S.progress*80 + (S.items.ration||0)*8 + (S.items.water||0)*8);
+  const pct = Math.max(3, Math.min(99, Math.round(16 + score/24)));
+  const surv = ending==='escape' ? (S.humanity>=30?'S':'A') : (alive?'B':'C');
+  const hum  = S.humanity>=30?'A' : S.humanity>=0?'B' : S.humanity>=-30?'C':'D';
+
+  S.result = {ending, endingName, score, pct, surv, hum, day, gap,
+    cause:S.cause, title:pickTitle(ending), quote:S.quotePool.length?S.quotePool[S.quotePool.length-1]:DEFAULT_QUOTE(ending),
+    pivot:pivotText()};
+  showEnding();
+}
+
+function pickTitle(ending){
+  if(S.humanity<=-40) return '幸存者偏差';
+  if(S.humanity>=40) return '末日的体面人';
+  if(ending==='escape') return '赶上船的人';
+  if(ending==='missed') return '最后一个';
+  if(S.day<=3) return '第一天就死了';
+  return '城市野人';
+}
+function DEFAULT_QUOTE(ending){
+  if(ending==='escape') return '你上了船。回头的时候，码头还在那儿，城市已经不在了。';
+  if(ending==='missed') return '第 14 天晚上，你站在岸边，看那盏灯越来越小。';
+  return '你倒下的地方，离海边还有三公里。';
+}
+
+/* 转折点：找出本局生命掉得最狠的那一天之前的选择 */
+function pivotText(){
+  if(!S.history.length) return '';
+  let worst=null, idx=-1;
+  for(let i=0;i<S.history.length;i++){
+    const prev = i===0 ? 100 : S.history[i-1].hp;
+    const drop = prev - S.history[i].hp;
+    if(!worst || drop>worst.drop){ worst={drop, i, h:S.history[i]}; idx=i; }
+  }
+  if(!worst || worst.drop<=0) return '';
+  const h = S.history[Math.max(0, idx-1)];
+  return `第 ${h.day} 天，你选了「${h.action}」。`;
+}
+
+function adviceText(){
+  if(S.ending==='escape') return '';
+  if(S.result.gap>0 && S.result.ending==='dead')
+    return `你差 ${S.result.gap} 天。船是在第 14 天来的。`;
+  if(S.result.ending==='missed')
+    return `你活到了第 14 天，但没走到码头——你还差 ${3-S.progress} 次往南走。`;
+  return '';
+}
+
+function tipText(){
+  if(S.cause==='失温') return '下次，睡袋或汽油，你总得带一样。两样都带，才睡得着。';
+  if(S.thirst<=0) return '下次，多带水。水是这里最重、也最贵的东西。';
+  if(S.hunger<=0) return '下次，别把预算全花在装备上。';
+  if(S.infection>=60) return '下次，先买急救包。一个伤口能要你的命。';
+  if(S.ending==='missed') return '下次，第 10 天之前就该动身。';
+  if(!S.items.sleepbag) return '下次，买睡袋。它能让你少烧一半的汽油。';
+  return '下次，把往南走的次数算进补给里。';
+}
+
+function showEnding(){
+  const r=S.result;
+  const big = r.ending==='escape' ? '你上了船。' : (r.ending==='missed'?'你晚了。':'你没走到。');
+  screen(`
+    <div class="grow" style="display:flex;flex-direction:column;justify-content:center">
+      <div class="chapter">第 ${r.day} 天</div>
+      <h1 class="h1" style="font-size:30px">${big}</h1>
+      ${adviceText()?`<p class="p" style="color:#c0523f;font-size:16px">${adviceText()}</p>`:''}
+      <p class="p" style="white-space:pre-line">${narrative(r)}</p>
+      ${r.pivot?`<p class="p sm" style="color:#8a857c;border-left:2px solid #2e2a26;padding-left:10px">${r.pivot}<br>那是你最后一次能改变结局的机会。</p>`:''}
+      <p class="p sm" style="color:#9c8552">${tipText()}</p>
+    </div>
+    <button class="btn" onclick="resultScreen()">查看成绩</button>
+  `);
+}
+
+function narrative(r){
+  if(r.ending==='escape') return '有人递给你一条毯子。\n你没有说谢谢，因为你已经说不出话了。';
+  if(r.ending==='missed') return '你在岸边站到天亮。\n那盏灯越来越小，最后变成一颗星。';
+  const m={
+    '脱水':'你走不动了。靠在墙上，觉得嘴唇像砂纸。',
+    '饥饿':'你坐在地上，想起冰箱里那半盒过期的牛奶。',
+    '感染':'伤口在发烫。你开始分不清自己在哪条街。',
+    '失温':'你只是觉得困。真的很困。',
+    '精神崩溃':'你听见有人在叫你的名字。你回头，没有人。',
+    '外伤':'血比你想象的流得快。你试着按住，但手已经不听使唤。',
+    '袭击':'有人在你睡着的时候进来了。你甚至没来得及睁眼。',
+  };
+  return m[r.cause] || '你倒在了路边。没有人经过。';
+}
+
+/* ============================================================
+   成绩卡
+   ============================================================ */
+function resultScreen(){
+  const c = makeCard(S.result);
+  screen(`
+    <div class="center" style="margin-bottom:2px"><div class="label">本局成绩</div></div>
+    <div id="cardwrap"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn" style="margin-top:0" onclick="restart()">再来一局</button>
+      <button class="btn ghost" style="margin-top:0" onclick="saveCard()">保存图片</button>
+    </div>
+    <p class="p sm muted center" style="margin-top:12px">原型 v0.2 · 仅纽约 · 14 天</p>
+  `);
+  $('cardwrap').appendChild(c);
+  window._card = c;
+}
+
+function wrap(ctx, text, x, y, maxW, lh, maxLines=3){
+  const NO_START = '。，、；：？！）」』】》,.;:?!)]}%';
+  const chars = text.split('');
+  let line='', n=0;
+  for(let i=0;i<chars.length;i++){
+    const ch=chars[i], test=line+ch;
+    if(ctx.measureText(test).width > maxW){
+      if(NO_START.indexOf(ch)>=0 && line.length){ line+=ch; continue; }
+      if(n===maxLines-1){ ctx.fillText(line+'…', x, y+n*lh); return; }
+      ctx.fillText(line, x, y+n*lh); n++; line=ch;
+    } else line=test;
+  }
+  if(line) ctx.fillText(line, x, y+n*lh);
+}
+
+function makeCard(r){
+  const W=720, H=960, DPR=2;
+  const cv=document.createElement('canvas');
+  cv.width=W*DPR; cv.height=H*DPR; cv.id='cardimg';
+  const x=cv.getContext('2d'); x.scale(DPR,DPR);
+
+  x.fillStyle='#141414'; x.fillRect(0,0,W,H);
+  const g=x.createRadialGradient(W/2,0,0,W/2,0,H*.9);
+  g.addColorStop(0,'rgba(192,90,46,.10)'); g.addColorStop(1,'rgba(0,0,0,0)');
+  x.fillStyle=g; x.fillRect(0,0,W,H);
+  x.strokeStyle='rgba(192,90,46,.38)'; x.lineWidth=1.5; x.strokeRect(22,22,W-44,H-44);
+
+  const F=(s,w='400')=>`${w} ${s}px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif`;
+  const FS=(s,w='400')=>`${w} ${s}px Georgia,"Songti SC","SimSun",serif`;
+
+  x.fillStyle='#5d5850'; x.font=F(19); x.letterSpacing='4px';
+  x.fillText('余 烬 · 最 后 十 四 天', 58, 92);
+
+  x.fillStyle='#6f6a61'; x.font=F(19); x.letterSpacing='3px';
+  x.fillText('生 存', 58, 168); x.fillText('人 性', 392, 168);
+  x.fillStyle='#c05a2e'; x.font=F(132,700); x.letterSpacing='0px';
+  x.fillText(r.surv, 54, 298);
+  x.fillStyle='#8a857c'; x.font=F(100,700);
+  x.fillText(r.hum, 390, 294);
+
+  x.fillStyle='#e8e2d6'; x.font=F(44,600);
+  x.fillText(`第 ${r.day} 天`, 58, 380);
+  x.fillStyle='#8d8880'; x.font=F(22); x.letterSpacing='1px';
+  x.fillText(`${r.score.toLocaleString('en-US')} 分 · 超过 ${r.pct}% 的幸存者`, 58, 420);
+
+  // 差多少
+  if(r.ending!=='escape'){
+    x.fillStyle='#a8472f'; x.font=F(24,600);
+    x.fillText(r.ending==='missed'?`差 ${3-S.progress} 次往南走`:`差 ${r.gap} 天`, 58, 458);
+  }
+
+  x.strokeStyle='#2a2a2a'; x.beginPath(); x.moveTo(58,492); x.lineTo(W-58,492); x.stroke();
+
+  x.fillStyle='#cfcac1'; x.font=F(25,500); x.letterSpacing='1px';
+  x.fillText(`${S.city} · ${r.endingName}`, 58, 536);
+  x.fillStyle='#a8472f'; x.font=F(22);
+  x.fillText(r.ending==='escape' ? '结果：撤离成功' : `死因：${r.cause}`, 58, 576);
+
+  x.letterSpacing='0px';
+  x.fillStyle='#ded8cb'; x.font=FS(30);
+  wrap(x, r.quote, 58, 648, 540, 48);
+
+  const tw=x.measureText(r.title).width;
+  x.strokeStyle='rgba(192,90,46,.6)'; x.lineWidth=1.2;
+  x.strokeRect(58, 792, tw+40, 46);
+  x.fillStyle='#c05a2e'; x.font=F(21,500); x.letterSpacing='2px';
+  x.fillText(r.title, 78, 823);
+
+  x.fillStyle='#4a4640'; x.font=F(18); x.letterSpacing='2px';
+  x.fillText('你能在末日里活几天？', 58, 892);
+
+  for(let i=0;i<7;i++)for(let j=0;j<7;j++){
+    if(Math.random()>.5){ x.fillStyle='#2b2724'; x.fillRect(W-140+i*13, 822+j*13, 11, 11); }
+  }
+  cv.style.width='100%'; cv.style.maxWidth='340px';
+  return cv;
+}
+
+function saveCard(){
+  try{
+    const a=document.createElement('a');
+    a.download='余烬-成绩卡.png';
+    a.href=window._card.toDataURL('image/png');
+    a.click(); toast('已保存成绩卡');
+  }catch(e){ toast('保存失败，请长按图片'); }
+}
+
+function restart(){ newState(); intro(0); }
+
+/* ---------- 启动 ---------- */
+if(location.hash) document.body.classList.add('dev');
+
+function devCard(){
+  newState();
+  S.identity=IDENTITIES[0]; S.city='伦敦'; S.progress=3;
+  S.result={ending:'dead',endingName:'城市的一部分',score:1640,pct:91,surv:'B',hum:'A',
+    day:12,gap:2,cause:'感染',title:'末日的体面人',
+    quote:'你把最后一件干衣服，给了那个敲窗的人.',
+    pivot:'第 9 天，你选了「搜刮：警局」。'};
+  resultScreen();
+}
+
+if(location.hash==='#end'){
+  newState(); S.identity=IDENTITIES[1]; S.defense+=2;
+  S.day=9; S.hp=0; S.thirst=0; S.hunger=20; S.infection=20; S.progress=1;
+  S.items={medkit:1,axe:1}; S.cause='脱水'; S.ending='dead';
+  S.history=[{day:6,action:'搜刮：警局',hp:78},{day:7,action:'往南走',hp:66},
+             {day:8,action:'加固据点',hp:54},{day:9,action:'搜刮：便利店',hp:9}];
+  S.quotePool=['你分给它半罐豆子。'];
+  S.result={ending:'dead',endingName:'城市的一部分',score:900,pct:52,surv:'C',hum:'B',
+    day:9,gap:5,cause:'脱水',title:'城市野人',
+    quote:'你分给它半罐豆子。',pivot:pivotText()};
+  showEnding();
+}
+else if(location.hash==='#card'){ devCard(); }
+else if(location.hash==='#dock'){
+  newState(); S.identity=IDENTITIES[1]; S.defense+=2;
+  S.items={medkit:1,ration:4,water:2,sleepbag:1,axe:1};
+  S.day=10; S.hunger=45; S.thirst=40; S.progress=3;
+  beginDay();
+}
+else if(location.hash==='#ash'){
+  newState(); S.identity=IDENTITIES[1]; S.defense+=2;
+  S.items={medkit:1,ration:6,water:3,mask:1,rope:1};
+  S.day=7; S.hunger=45; S.thirst=40;
+  S.weather={name:'大雾',temp:3};
+  fireEvent(RANDOM_EVENTS.find(e=>e.id==='ashfall'));
+}
+else if(location.hash==='#crisis'){
+  newState(); S.identity=IDENTITIES[1]; S.defense+=2;
+  S.items={medkit:1,ration:6,water:3,sleepbag:1,axe:1};
+  S.day=6; S.hunger=45; S.thirst=40; S.infection=30;
+  S.weather={name:'小雨',temp:2};
+  fireEvent(CRISES.find(e=>e.id==='c_break'));
+}
+else if(location.hash==='#supply'){
+  newState(); S.identity=IDENTITIES[1]; S.defense+=2;
+  S.items={medkit:1,antibiotic:1,ration:3,water:1,sleepbag:1,axe:1};
+  S.day=6; S.hunger=18; S.thirst=62; S.infection=48; S.wound=1; S.hp=52;
+  S.weather={name:'大雪',temp:-6};
+  showSupply();
+}
+else if(location.hash==='#meds'){
+  newState(); S.identity=IDENTITIES[1]; S.defense+=2;
+  S.items={medkit:1,antibiotic:1,whisky:2,ration:2,water:1}; S.hunger=40; S.thirst=30; S.day=6;
+  beginDay();
+  S.infection=52; S.wound=1; S.sanity=64;
+  openMeds();
+}
+else if(location.hash==='#evt'){
+  newState(); S.identity=IDENTITIES[1]; S.defense+=2;
+  S.items={medkit:1,whisky:2,ration:2,water:1}; S.hunger=40; S.thirst=30; S.day=5;
+  S.weather={name:'小雨', temp:4};
+  fireEvent(RANDOM_EVENTS.find(e=>e.id==='autodoor'));
+}
+else if(location.hash==='#shop'){ newState(); S.identity=IDENTITIES[1]; S.defense+=2; cart={}; shopScreen(); }
+else if(location.hash==='#game'){
+  newState(); S.identity=IDENTITIES[1]; S.defense+=2;
+  S.items={medkit:1,axe:1,ration:3,water:2}; S.hunger=70; S.thirst=50; beginDay();
+  S.weather={name:'大雪', temp:-6}; renderGame();
+}
+else if(location.hash==='#event'){ location.hash=''; }
+else { intro(0); }
+</script>
+</body>
+</html>
