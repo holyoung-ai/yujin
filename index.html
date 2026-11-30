@@ -72,7 +72,8 @@
 
   /* HUD */
   .hud{display:flex; justify-content:space-between; align-items:baseline; font-size:11.5px;
-       letter-spacing:.06em; color:var(--muted); border-bottom:1px solid var(--line); padding-bottom:8px; margin-bottom:12px}
+       letter-spacing:.06em; color:var(--muted); border-bottom:1px solid var(--line);
+       padding-bottom:8px; margin-bottom:12px; padding-right:34px}
   .hud b{color:#b9b3a9; font-weight:500}
 
   /* 资源账本 */
@@ -158,10 +159,51 @@
   .stepper button:active{background:#262220; color:var(--accent)}
   .stepper .q{width:26px; text-align:center; font-size:12.5px; color:#d9d5cd; font-variant-numeric:tabular-nums}
   .shoplist{flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch}
+
+  /* ---------- 插画 ---------- */
+  .artwrap{margin:0 0 14px; border-radius:3px; overflow:hidden; position:relative;
+           border:1px solid #1e1c1a; background:#0d0c0b}
+  .artwrap svg{display:block; width:100%; height:auto}
+  .artwrap .cap{position:absolute; left:10px; bottom:8px; font-size:10px;
+                letter-spacing:.22em; color:rgba(220,210,196,.45)}
+
+  /* ---------- 音频开关 ---------- */
+  #sndBtn{
+    position:absolute; top:14px; right:14px; z-index:60;
+    width:30px; height:30px; border-radius:50%; border:1px solid #2c2825;
+    background:rgba(20,18,16,.82); color:#8b857c; font-size:13px;
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+    font-family:inherit; line-height:1; padding:0; backdrop-filter:blur(4px);
+  }
+  #sndBtn.on{color:var(--accent); border-color:#4a362b}
+  #sndPanel{
+    position:absolute; top:52px; right:14px; z-index:61; width:196px;
+    background:#171514; border:1px solid #2e2a26; border-radius:4px;
+    padding:12px 14px; display:none; box-shadow:0 14px 40px rgba(0,0,0,.7);
+  }
+  #sndPanel.show{display:block; animation:fade .18s ease}
+  #sndPanel .row2{display:flex; align-items:center; justify-content:space-between; margin:8px 0}
+  #sndPanel .lb{font-size:12px; color:#b6afa4; letter-spacing:.1em}
+  #sndPanel .hint{font-size:10.5px; color:#5f5a53; margin-top:8px; line-height:1.6}
+  .sw{width:38px; height:20px; border-radius:10px; border:1px solid #3a3530;
+      background:#221f1c; position:relative; cursor:pointer; transition:.2s}
+  .sw i{position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%;
+        background:#6f6a61; transition:.2s; display:block}
+  .sw.on{background:#3a2419; border-color:#7d3a1e}
+  .sw.on i{left:20px; background:var(--accent)}
 </style>
 </head>
 <body>
-<div id="phone"><div id="screen"></div><div class="toast" id="toast"></div></div>
+<div id="phone">
+  <div id="screen"></div>
+  <button id="sndBtn" aria-label="声音">♪</button>
+  <div id="sndPanel">
+    <div class="row2"><span class="lb">背景音乐</span><div class="sw" id="swMusic"><i></i></div></div>
+    <div class="row2"><span class="lb">音效</span><div class="sw" id="swSfx"><i></i></div></div>
+    <div class="hint">音乐是现场合成的环境音，不占流量。</div>
+  </div>
+  <div class="toast" id="toast"></div>
+</div>
 
 <script>
 /* ============================================================
@@ -175,6 +217,175 @@ const chance = p => Math.random() < p;
 const pick = a => a[rnd(a.length)];
 const sign = n => n>0 ? '+'+n : ''+n;
 const money = n => '$' + n.toLocaleString('en-US');
+
+/* ============================================================
+   插画：全部是内联 SVG，单张 1–3KB，不占网络请求
+   ============================================================ */
+const SKY = '<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1512"/><stop offset="1" stop-color="#0b0a09"/></linearGradient></defs><rect width="430" height="132" fill="url(#sky)"/>';
+const SVG = (inner) => `<svg viewBox="0 0 430 132" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">${SKY}${inner}</svg>`;
+
+const ART = {
+  skyline: SVG(`
+    <g fill="#080706">
+      <rect x="0" y="78" width="26" height="54"/><rect x="22" y="58" width="34" height="74"/>
+      <rect x="52" y="88" width="22" height="44"/><rect x="70" y="44" width="30" height="88"/>
+      <rect x="96" y="70" width="40" height="62"/><rect x="132" y="52" width="24" height="80"/>
+      <rect x="152" y="90" width="46" height="42"/><rect x="194" y="34" width="28" height="98"/>
+      <rect x="218" y="66" width="36" height="66"/><rect x="250" y="82" width="26" height="50"/>
+      <rect x="272" y="50" width="34" height="82"/><rect x="302" y="72" width="44" height="60"/>
+      <rect x="342" y="58" width="26" height="74"/><rect x="364" y="86" width="30" height="46"/>
+      <rect x="390" y="44" width="24" height="88"/><rect x="410" y="76" width="20" height="56"/>
+    </g>
+    <g fill="#c05a2e" opacity=".45">
+      <rect x="76" y="52" width="3" height="4"/><rect x="84" y="66" width="3" height="4"/>
+      <rect x="200" y="44" width="3" height="4"/><rect x="206" y="58" width="3" height="4"/>
+      <rect x="278" y="58" width="3" height="4"/><rect x="396" y="54" width="3" height="4"/>
+    </g>`),
+
+  street: SVG(`
+    <g fill="#080706">
+      <rect x="0" y="66" width="62" height="66"/><rect x="58" y="84" width="72" height="48"/>
+      <rect x="300" y="74" width="58" height="58"/><rect x="356" y="60" width="74" height="72"/>
+    </g>
+    <rect x="0" y="104" width="430" height="28" fill="#0a0908"/>
+    <rect x="188" y="38" width="3" height="68" fill="#141110"/>
+    <circle cx="189" cy="36" r="6" fill="#c05a2e" opacity=".5"/>
+    <path d="M189 38 L152 104 L226 104 Z" fill="#c05a2e" opacity=".06"/>`),
+
+  shop: SVG(`
+    <g stroke="#0a0908" stroke-width="7" fill="none">
+      <line x1="46" y1="14" x2="46" y2="122"/><line x1="386" y1="14" x2="386" y2="122"/>
+      <line x1="46" y1="44" x2="386" y2="44"/><line x1="46" y1="76" x2="386" y2="76"/>
+      <line x1="46" y1="108" x2="386" y2="108"/>
+    </g>
+    <g fill="#12100e">
+      <rect x="66" y="22" width="13" height="22"/><rect x="86" y="28" width="9" height="16"/>
+      <rect x="140" y="24" width="17" height="20"/><rect x="240" y="30" width="11" height="14"/>
+      <rect x="300" y="22" width="14" height="22"/><rect x="330" y="26" width="9" height="18"/>
+    </g>`),
+
+  map: SVG(`
+    <g fill="#0a0908">
+      <rect x="34" y="70" width="16" height="62"/><rect x="29" y="58" width="26" height="14"/>
+      <rect x="120" y="62" width="12" height="70"/><rect x="112" y="46" width="28" height="18"/>
+      <rect x="205" y="74" width="10" height="58"/><path d="M198 44 L222 44 L210 30 Z"/>
+      <rect x="290" y="66" width="14" height="66"/><path d="M284 40 L310 66 L284 66 Z"/>
+      <rect x="374" y="72" width="18" height="60"/><rect x="368" y="62" width="30" height="12"/>
+    </g>
+    <g fill="#c05a2e" opacity=".55">
+      <circle cx="42" cy="118" r="2.5"/><circle cx="126" cy="118" r="2.5"/>
+      <circle cx="210" cy="118" r="2.5"/><circle cx="297" cy="118" r="2.5"/>
+      <circle cx="383" cy="118" r="2.5"/>
+    </g>
+    <path d="M42 118 L126 118 L210 118 L297 118 L383 118" stroke="#c05a2e" stroke-opacity=".25" stroke-dasharray="3 5" fill="none"/>`),
+
+  person: SVG(`
+    <g fill="#0a0908">
+      <g transform="translate(56,0)"><circle cx="0" cy="46" r="13"/><path d="M-17 66 h34 l5 66 h-44 z"/></g>
+      <g transform="translate(140,0)"><circle cx="0" cy="40" r="13"/><path d="M-17 60 h34 l6 72 h-46 z"/></g>
+      <g transform="translate(224,0)"><circle cx="0" cy="50" r="13"/><path d="M-17 70 h34 l4 62 h-42 z"/></g>
+      <g transform="translate(308,0)"><circle cx="0" cy="42" r="13"/><path d="M-17 62 h34 l5 70 h-44 z"/></g>
+      <g transform="translate(388,0)"><circle cx="0" cy="48" r="13"/><path d="M-17 68 h34 l4 64 h-42 z"/></g>
+    </g>
+    <rect x="0" y="128" width="430" height="4" fill="#141110"/>`),
+
+  door: SVG(`
+    <rect x="130" y="26" width="170" height="106" fill="#0a0908"/>
+    <rect x="148" y="42" width="134" height="90" fill="#1a1410"/>
+    <rect x="148" y="42" width="134" height="90" fill="#c05a2e" opacity=".10"/>
+    <path d="M148 132 L148 42 L282 42 L282 132 Z" fill="none" stroke="#241c16" stroke-width="2"/>
+    <circle cx="262" cy="88" r="3" fill="#c05a2e" opacity=".5"/>
+    <rect x="0" y="128" width="430" height="4" fill="#141110"/>`),
+
+  dog: SVG(`
+    <g fill="#0a0908">
+      <ellipse cx="210" cy="96" rx="46" ry="20"/>
+      <circle cx="252" cy="82" r="15"/>
+      <path d="M262 70 l10 -16 l4 18 z"/>
+      <rect x="178" y="108" width="7" height="22"/><rect x="196" y="108" width="7" height="22"/>
+      <rect x="222" y="108" width="7" height="22"/><rect x="240" y="108" width="7" height="22"/>
+      <path d="M164 86 q-24 -6 -30 -22 q18 4 30 12 z"/>
+    </g>
+    <rect x="0" y="130" width="430" height="2" fill="#141110"/>`),
+
+  fire: SVG(`
+    <g fill="#080706">
+      <rect x="0" y="62" width="90" height="70"/><rect x="330" y="54" width="100" height="78"/>
+      <rect x="150" y="70" width="120" height="62"/>
+    </g>
+    <g opacity=".8">
+      <path d="M170 120 q10 -34 24 -48 q-4 26 10 30 q6 -22 20 -34 q-6 34 12 52 z" fill="#c05a2e" opacity=".55"/>
+      <path d="M196 122 q8 -26 20 -36 q-2 20 10 24 q4 -16 16 -24 q-4 26 8 36 z" fill="#e08a4a" opacity=".45"/>
+    </g>
+    <circle cx="205" cy="104" r="52" fill="#c05a2e" opacity=".07"/>
+    <g fill="#c05a2e" opacity=".35">
+      <rect x="176" y="92" width="2" height="2"/><rect x="232" y="80" width="2" height="2"/>
+      <rect x="210" y="60" width="2" height="2"/>
+    </g>`),
+
+  fog: SVG(`
+    <g fill="#0a0908" opacity=".55">
+      <rect x="20" y="58" width="40" height="74"/><rect x="70" y="72" width="54" height="60"/>
+      <rect x="300" y="64" width="46" height="68"/><rect x="356" y="78" width="58" height="54"/>
+    </g>
+    <g fill="#8f9a8a" opacity=".10">
+      <rect x="0" y="46" width="430" height="16"/><rect x="0" y="74" width="430" height="12"/>
+      <rect x="0" y="98" width="430" height="20"/>
+    </g>
+    <rect x="0" y="126" width="430" height="6" fill="#0a0908"/>`),
+
+  hospital: SVG(`
+    <rect x="120" y="30" width="190" height="102" fill="#0a0908"/>
+    <g fill="#c05a2e" opacity=".30">
+      <rect x="205" y="52" width="20" height="60"/><rect x="185" y="72" width="60" height="20"/>
+    </g>
+    <g fill="#141110">
+      <rect x="140" y="46" width="14" height="14"/><rect x="164" y="46" width="14" height="14"/>
+      <rect x="252" y="46" width="14" height="14"/><rect x="276" y="46" width="14" height="14"/>
+    </g>
+    <rect x="0" y="128" width="430" height="4" fill="#141110"/>`),
+
+  dock: SVG(`
+    <circle cx="352" cy="40" r="18" fill="#c9c2b4" opacity=".10"/>
+    <rect x="0" y="96" width="430" height="10" fill="#0a0908"/>
+    <g fill="#0a0908">
+      <rect x="18" y="72" width="6" height="26"/><rect x="56" y="72" width="6" height="26"/>
+      <rect x="94" y="72" width="6" height="26"/><rect x="132" y="72" width="6" height="26"/>
+      <path d="M236 78 h96 l-12 18 h-72 z"/>
+      <rect x="276" y="52" width="4" height="26"/>
+      <path d="M262 58 h32 l-6 14 h-20 z" opacity=".8"/>
+    </g>
+    <rect x="0" y="104" width="430" height="28" fill="#0b0a09"/>
+    <g stroke="#c05a2e" stroke-opacity=".16" fill="none">
+      <path d="M0 112 q40 -5 80 0 t80 0 t80 0 t80 0 t80 0"/>
+      <path d="M0 122 q40 5 80 0 t80 0 t80 0 t80 0 t80 0"/>
+    </g>`),
+
+  crowd: SVG(`
+    <g fill="#080706">
+      <g transform="translate(20,0)"><circle cx="0" cy="86" r="9"/><path d="M-12 100 h24 l4 32 h-32 z"/></g>
+      <g transform="translate(54,0)"><circle cx="0" cy="92" r="9"/><path d="M-12 106 h24 l4 26 h-32 z"/></g>
+      <g transform="translate(86,0)"><circle cx="0" cy="84" r="9"/><path d="M-12 98 h24 l4 34 h-32 z"/></g>
+      <g transform="translate(120,0)"><circle cx="0" cy="94" r="9"/><path d="M-12 108 h24 l4 24 h-32 z"/></g>
+      <g transform="translate(152,0)"><circle cx="0" cy="88" r="9"/><path d="M-12 102 h24 l4 30 h-32 z"/></g>
+      <g transform="translate(188,0)"><circle cx="0" cy="90" r="9"/><path d="M-12 104 h24 l4 28 h-32 z"/></g>
+      <g transform="translate(222,0)"><circle cx="0" cy="84" r="9"/><path d="M-12 98 h24 l4 34 h-32 z"/></g>
+      <g transform="translate(256,0)"><circle cx="0" cy="94" r="9"/><path d="M-12 108 h24 l4 24 h-32 z"/></g>
+      <g transform="translate(290,0)"><circle cx="0" cy="86" r="9"/><path d="M-12 100 h24 l4 32 h-32 z"/></g>
+      <g transform="translate(324,0)"><circle cx="0" cy="92" r="9"/><path d="M-12 106 h24 l4 26 h-32 z"/></g>
+      <g transform="translate(358,0)"><circle cx="0" cy="88" r="9"/><path d="M-12 102 h24 l4 30 h-32 z"/></g>
+      <g transform="translate(392,0)"><circle cx="0" cy="94" r="9"/><path d="M-12 108 h24 l4 24 h-32 z"/></g>
+    </g>
+    <g fill="#c05a2e" opacity=".35">
+      <circle cx="20" cy="86" r="1.6"/><circle cx="222" cy="84" r="1.6"/><circle cx="358" cy="88" r="1.6"/>
+    </g>`),
+};
+
+function artHTML(key, cap){
+  const svg = ART[key];
+  if(!svg) return '';
+  return `<div class="artwrap">${svg}${cap?`<span class="cap">${cap}</span>`:''}</div>`;
+}
 
 const END_DAY = 14;
 
@@ -249,8 +460,10 @@ function newState(){
 }
 newState();
 
-function screen(html){
-  const s=$('screen'); s.innerHTML=html; s.scrollTop=0;
+function screen(html, artKey){
+  const s=$('screen');
+  s.innerHTML = (artKey ? artHTML(artKey) : '') + html;
+  s.scrollTop=0;
   s.classList.remove('in'); void s.offsetWidth; s.classList.add('in');
 }
 function toast(msg){
@@ -279,7 +492,7 @@ function intro(i){
       <p class="p" style="white-space:pre-line">${d.p}</p>
     </div>
     <button class="btn ghost" onclick="intro(${i+1})">继续</button>
-  `);
+  `, 'skyline');
 }
 
 /* ============================================================
@@ -302,7 +515,7 @@ function cityScreen(){
         <span class="sub">${c.d} · ${c.x}</span>
       </div>`).join('')}
     <p class="p sm muted" style="margin-top:16px">原型版本仅开放纽约。</p>
-  `);
+  `, 'map');
 }
 function identityScreen(){
   screen(`
@@ -315,7 +528,7 @@ function identityScreen(){
         <div class="s">${i.perk}</div>
         <div class="s" style="color:#5d5850;margin-top:5px">${i.line}</div>
       </button>`).join('')}
-  `);
+  `, 'person');
 }
 function pickIdentity(id){
   const base = IDENTITIES.find(i=>i.id===id);
@@ -393,7 +606,7 @@ function renderShop(){
     </div>
     <button class="btn" style="margin-top:12px" ${over?'disabled':''} onclick="startRun()">出发</button>
     <p class="p sm muted center" style="margin:6px 0 0;font-size:12px">${empty?'先带点东西。':'你带不走所有的东西。这就是第一道题。'}</p>
-  `);
+  `, 'shop');
 }
 
 /* ============================================================
@@ -424,6 +637,7 @@ function beginDay(){
   if(S.day > END_DAY) return finishRun();
   S.phase='brief'; S.afterEvent=false; S.ateExtra=false;
   S.weather = rollWeather();
+  if(typeof Sound!=='undefined') Sound.ambience(S.weather);
   let pool = CARD_POOL.filter(c => !c.need || (S.items[c.need]||0)>0);
   const chosen = [];
   const n = S.identity.mods.extraCard ? 3 : 2;
@@ -549,8 +763,13 @@ function reckonHTML(){
   return `<div class="reckon">${line}${coldLine?'<br>'+coldLine:''}</div>`;
 }
 
-function renderGame(){
-  let body='';
+function gameArtKey(){
+  if(S.phase==='brief') return PLACE_DAY[S.day-1] >= 4 ? 'dock' : 'street';
+  if(S.phase==='event') return (S.event && S.event.art) || null;
+  return null;
+}
+
+function renderGame(){  let body='';
   if(S.phase==='brief'){
     let narrative = '';
     if(S.day===1) narrative = '你在苏荷区的一栋老公寓里醒来。暖气停了，窗玻璃上结着一层薄霜。';
@@ -608,7 +827,7 @@ function renderGame(){
       <button class="btn" onclick="nextDay()">${S.day>=END_DAY?'走向 17 号码头':'第 '+(S.day+1)+' 天'}</button>
     </div>`;
   }
-  screen(hudHTML()+ledgerHTML()+barsHTML()+invHTML()+body);
+  screen(hudHTML()+ledgerHTML()+barsHTML()+invHTML()+artHTML(gameArtKey())+body);
 }
 
 const DAY_FLAVOR = [
@@ -714,18 +933,21 @@ function doAction(id){
   const foodMul = S.identity.mods.food || 1;
 
   if(id==='scav_shop'){
+    Sound.sfx('rustle');
     if(chance(.62)) R('卷帘门被撬开过，货架是空的。\n但仓库后门没锁。你摸到六罐番茄、一箱矿泉水，还有一把生锈的开罐器。\n你把开罐器揣进兜里，像揣着一件传家宝。',
       {food:Math.round(2*foodMul), water:2, sanity:2});
     else R('货架早被搬空了。\n你在收银台底下摸到半包受潮的饼干，和一只别人的手套。',
       {food:1, sanity:-4});
   }
   else if(id==='scav_pharm'){
+    Sound.sfx('rustle');
     if(chance(.62)) R('药柜的玻璃碎了，最里面那层却锁着。\n你用斧背砸开，里面有两卷绷带、一板抗生素。',
       {items:{medkit:1, antibiotic:1}, sanity:3});
     else R('你翻过柜台时，后背被什么刮了一下。\n回头，是一只还挂着工牌的手。',
       {wound:1, sanity:-10, hp:-6});
   }
   else if(id==='scav_police'){
+    Sound.sfx('rustle');
     if(chance(.34)) R('值班室的枪柜开着，只剩一把手枪和半盒子弹。\n地上躺着三个人，都没穿制服。你把枪拿起来的时候，手很稳。',
       {items:{pistol:1}, sanity:-12});
     else R('枪柜是空的。\n你在走廊里听见了呼吸声——不止一个人。你退了出去，脚步很轻。',
@@ -766,6 +988,7 @@ function doAction(id){
       h = chance(.35) ? '有个女人在念一串数字。念了三遍。' : '……今天不会有特别的事。';
     }
     S.nextHint = h;
+    Sound.sfx('radio');
     R('你把收音机贴在耳朵上，转动旋钮。\n杂音里有人在说话，声音很远。\n你听了很久，直到电池开始发烫。',
       {sanity:-3});
   }
@@ -899,7 +1122,11 @@ function pickRandomEvent(){
 }
 
 /* ---------- 事件 ---------- */
-function fireEvent(e){ S.event=e; S.phase='event'; renderGame(); }
+function fireEvent(e){
+  S.event=e; S.phase='event';
+  if(e.sfx) Sound.sfx(e.sfx);
+  renderGame();
+}
 
 function useItem(k){
   if(S.phase!=='event') return;
@@ -940,6 +1167,7 @@ function chooseEvent(i){
     tags = eff ? apply(eff) : [];
   }
   if(quote) S.quotePool.push(quote);
+  if(o.sfx) Sound.sfx(o.sfx);
   if(S.event.crisis) S.history.push({day:S.day, action:'危机：'+S.event.tag.replace('危机 · ',''), hp:S.hp});
   S.lastLog = res;
   S.deltaHTML = tags.length
@@ -1046,7 +1274,7 @@ function nextDay(){
    事件内容
    ============================================================ */
 const FIXED = {
-  4:{tag:'第 4 天 · 凌晨 2:14', hint:'今晚会有人敲门。',
+  4:{tag:'第 4 天 · 凌晨 2:14', hint:'今晚会有人敲门。', sfx:'knock', art:'door',
      text:'有人敲门。三下，很轻。\n门外说：“我带孩子，她发烧了。”\n猫眼里只有一顶湿透的帽子。',
      options:[
        {t:'开门', eff:{humanity:15, food:-2, sanity:5},
@@ -1089,7 +1317,7 @@ const RANDOM_EVENTS = [
    ]},
   {tag:'自动售货机', text:'一台还没断电的自动售货机，亮着蓝光。\n里面还剩三瓶水和一包薯片。\n玻璃很厚。',
    options:[
-     {t:'用消防斧砸开', need:'axe', eff:{water:3, food:2, hp:-3, sanity:-6},
+     {t:'用消防斧砸开', need:'axe', sfx:'glass', eff:{water:3, food:2, hp:-3, sanity:-6},
       res:'你一斧下去，整面玻璃都碎了。\n声音大得像开了一枪。你把里面能拿的全掏了出来，然后跑了两条街。'},
      {t:'用手撬', eff:{water:1, sanity:-2},
       res:'你抠了半小时，指甲劈了，只弄开一条缝。\n够拿出一瓶水。'},
@@ -1198,7 +1426,7 @@ const RANDOM_EVENTS = [
    ]},
 
   {id:'dogs', w:7, cond:()=> S.day>=3,
-   tag:'四条狗',
+   tag:'四条狗', sfx:'dog',
    text:'四条狗在路口围着什么东西，正在撕。\n它们抬起头看你，没有叫。\n最小的一条是白的。',
    options:[
      {t:'绕路', eff:{sanity:-5}, res:'你贴着墙走过去。\n它们没有追。你听见后面又开始了。'},
@@ -1574,7 +1802,7 @@ const RANDOM_EVENTS = [
    ]},
 
   {id:'er', w:6, cond:()=> S.day>=5,
-   tag:'医院 · 急诊室',
+   tag:'医院 · 急诊室', art:'hospital',
    text:'急诊室的灯还亮着，说明发电机还在转。\n地上有拖拽的痕迹，从门口一直延伸到走廊深处。\n药柜在分诊台后面。',
    options:[
      {t:'冲进去拿药', chk:'感染风险极高', effFn:()=>({items:{medkit:2,antibiotic:2}, infection: S.items.mask?8:25, sanity:-10}),
@@ -1691,7 +1919,7 @@ const RANDOM_EVENTS = [
    ]},
 
   {id:'ashfall', w:8, cond:()=> S.day>=5,
-   tag:'灰雾',
+   tag:'灰雾', art:'fog',
    text:'雾从地铁口漫上来，贴着地面走。\n颜色不对——不是白，是灰绿。\n闻起来像铁锈和糖。\n你必须穿过这条街。',
    options:[
      {t:'戴上防毒面具', need:'mask', eff:{infection:5, sanity:2},
@@ -1724,21 +1952,21 @@ RANDOM_EVENTS.forEach((e,i)=>{ if(!e.id) e.id='r'+i; if(e.w===undefined) e.w=8; 
    ============================================================ */
 const CRISES = [
   {id:'c_break', w:10, crisis:true, cond:()=> S.day>=5 && S.day<=8,
-   tag:'危机 · 破门',
+   tag:'危机 · 破门', sfx:'knock', art:'door',
    text:'凌晨三点，门被撞了一下。\n然后是第二下。\n门外有三个人，其中一个腰里别着枪。\n“开门。我们知道你在里面。”',
    options:[
      {t:'交出一半', chk:'损失一半物资', eff:{lossPct:{food:.5,water:.5}, humanity:-5},
       res:'你把一半的东西从门缝塞出去。\n他们数了数，走了。\n你坐在地上，看着剩下的一半。'},
      {t:'抄起斧子', need:'axe', chk:'可能受伤', eff:{hp:-14, humanity:5, sanity:5},
       res:'你拉开门，一斧子劈在第一个人的肩膀上。\n他们退了。你的手在抖，但门守住了。'},
-     {t:'举枪对峙', need:'pistol', chk:'不受伤 · 人性 -10', eff:{humanity:-10, sanity:5},
+     {t:'举枪对峙', need:'pistol', chk:'不受伤 · 人性 -10', sfx:'gun', eff:{humanity:-10, sanity:5},
       res:'你举起枪，没有开。\n三个人在门口站了两秒，退下楼去。\n你关上门，手在抖——不是因为怕。'},
      {t:'赤手空拳', chk:'可能致命', eff:{hp:-28, lossPct:{food:.3,water:.3}, wound:1},
       res:'你扑上去，被枪托砸在太阳穴上。\n醒来的时候门开着，东西少了一半。'},
    ]},
 
   {id:'c_fire', w:9, crisis:true, cond:()=> S.day>=7 && S.day<=11,
-   tag:'危机 · 起火了',
+   tag:'危机 · 起火了', sfx:'fire', art:'fire',
    text:'楼下在烧。烟从地板缝里往上爬。\n你有十分钟。\n背包在门边，柜子里还有存货。',
    options:[
      {t:'抢东西', chk:'会呛伤', eff:{hp:-14, lossPct:{food:.3,water:.3}},
@@ -1750,7 +1978,7 @@ const CRISES = [
    ]},
 
   {id:'c_storm', w:9, crisis:true, cond:()=> S.day>=9 && S.weather && S.weather.temp < 2,
-   tag:'危机 · 暴风雪',
+   tag:'危机 · 暴风雪', sfx:'wind',
    text:'气温在两个小时里掉了十几度。\n窗玻璃上结了冰花，风在楼道里叫。\n今晚不取暖，就是死。',
    options:[
      {t:'把燃料全烧了', need:'fuel', chk:'燃料清零', eff:{items:{fuel:-999}, sanity:5},
@@ -1777,7 +2005,7 @@ const CRISES = [
    ]},
 
   {id:'c_horde', w:9, crisis:true, cond:()=> S.day>=10,
-   tag:'危机 · 尸潮',
+   tag:'危机 · 尸潮', art:'crowd',
    text:'夜里，楼下的街道开始有声音。\n不是一辆车，是几百只脚。\n他们在往这栋楼涌。',
    options:[
      {t:'守门', chk:'重伤，但有收获', effFn:()=>({hp: (S.items.pistol?7:14)*-1, defense:-2, food:4}),
@@ -1839,7 +2067,7 @@ const CRISES = [
    ]},
 
   {id:'c_last', w:99, crisis:true, cond:()=> S.day>=13,
-   tag:'危机 · 最后一班',
+   tag:'危机 · 最后一班', sfx:'radio',
    text:'第 13 天的晚上，收音机突然响了。\n“撤离船提前靠岸。今晚。只等两个小时。”\n你现在的位置，离码头还有一段路。',
    options:[
      {t:'立刻走，什么都不要了', eff:{progress:2, wipe:['ration','water'], hp:-15},
@@ -1950,7 +2178,7 @@ function showEnding(){
       <p class="p sm" style="color:#9c8552">${tipText()}</p>
     </div>
     <button class="btn" onclick="resultScreen()">查看成绩</button>
-  `);
+  `, r.ending === 'escape' ? 'dock' : 'skyline');
 }
 
 function narrative(r){
@@ -2075,7 +2303,158 @@ function saveCard(){
 
 function restart(){ newState(); intro(0); }
 
+/* ============================================================
+   声音：全部用 Web Audio 现场合成 —— 不下载任何音频文件
+   ============================================================ */
+const Sound = (function(){
+  let ctx=null, master=null, musicBus=null, sfxBus=null, ambientOn=false, nodes=[];
+  let rainSrc=null, rainGain=null;
+  const st = { music:true, sfx:true, started:false };
+  try{
+    if(localStorage.getItem('yj_music')==='0') st.music=false;
+    if(localStorage.getItem('yj_sfx')==='0') st.sfx=false;
+  }catch(e){}
+
+  function ensure(){
+    if(ctx) return ctx;
+    const C = window.AudioContext || window.webkitAudioContext;
+    if(!C) return null;
+    try { ctx = new C(); } catch(e) { return null; }
+    master = ctx.createGain(); master.gain.value = 0.85; master.connect(ctx.destination);
+    musicBus = ctx.createGain(); musicBus.gain.value = st.music ? 0.35 : 0; musicBus.connect(master);
+    sfxBus = ctx.createGain(); sfxBus.gain.value = st.sfx ? 0.7 : 0; sfxBus.connect(master);
+    return ctx;
+  }
+
+  function noise(sec, brown){
+    const len = Math.floor(ctx.sampleRate*sec);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    let last = 0;
+    for(let i=0;i<len;i++){
+      const w = Math.random()*2-1;
+      if(brown){ last = (last + 0.02*w)/1.02; d[i] = last*3.2; }
+      else d[i] = w;
+    }
+    return buf;
+  }
+
+  function startAmbient(){
+    if(!ensure() || ambientOn) return;
+    ambientOn = true;
+    const t = ctx.currentTime;
+    [[43.65,0.11],[65.41,0.055],[98.0,0.018]].forEach(([f,v])=>{
+      const o=ctx.createOscillator(); o.type='sine'; o.frequency.value=f;
+      const g=ctx.createGain(); g.gain.value=0;
+      o.connect(g); g.connect(musicBus); o.start();
+      g.gain.linearRampToValueAtTime(v, t+4);
+      nodes.push(o,g);
+    });
+    const src=ctx.createBufferSource(); src.buffer=noise(4,true); src.loop=true;
+    const lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=420;
+    const g=ctx.createGain(); g.gain.value=0.055;
+    src.connect(lp); lp.connect(g); g.connect(musicBus); src.start();
+    nodes.push(src,lp,g);
+  }
+
+  function hit(freq, dur, gain, type, at){
+    const t = ctx.currentTime + (at||0);
+    const o=ctx.createOscillator(); o.type=type||'sine';
+    o.frequency.setValueAtTime(freq, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(25,freq*0.55), t+dur);
+    const g=ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t+0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+    o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t+dur+0.05);
+  }
+
+  function burst(dur, freq, q, gain, type, at){
+    const t = ctx.currentTime + (at||0);
+    const src=ctx.createBufferSource(); src.buffer=noise(0.4,false);
+    const f=ctx.createBiquadFilter(); f.type=type||'bandpass'; f.frequency.value=freq; f.Q.value=q||1;
+    const g=ctx.createGain();
+    g.gain.setValueAtTime(gain, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+    src.connect(f); f.connect(g); g.connect(sfxBus); src.start(t); src.stop(t+dur+0.1);
+  }
+
+  const SFX = {
+    knock(){ [0,0.22,0.44].forEach(d=>{ hit(96,0.16,0.5,'sine',d); burst(0.07,320,1,0.28,'lowpass',d); }); },
+    dog(){ [0,0.19,0.46].forEach((d,i)=>{ hit(240-i*22,0.13,0.2,'sawtooth',d); burst(0.12,900,2,0.13,'bandpass',d); }); },
+    glass(){ for(let i=0;i<9;i++) burst(0.05+Math.random()*0.07, 2400+Math.random()*2400, 3, 0.16, 'highpass', Math.random()*0.3); },
+    gun(){ burst(0.5,1300,0.7,0.5,'lowpass',0); hit(72,0.4,0.45,'sine',0); },
+    heart(){ hit(58,0.14,0.32,'sine',0); hit(51,0.16,0.26,'sine',0.22); },
+    radio(){ burst(1.1,1500,7,0.09,'bandpass',0); burst(0.5,900,9,0.06,'bandpass',0.4); },
+    fire(){ for(let i=0;i<5;i++) burst(0.5+Math.random()*0.5, 700+Math.random()*700, 0.8, 0.06, 'lowpass', i*0.18); },
+    rustle(){ for(let i=0;i<3;i++) burst(0.09, 2200+Math.random()*900, 1.4, 0.10, 'bandpass', i*0.09); },
+    wind(){ burst(1.8, 520, 0.6, 0.10, 'lowpass', 0); },
+    thunder(){ burst(1.6, 180, 0.7, 0.28, 'lowpass', 0); hit(48,1.2,0.18,'sine',0.05); },
+  };
+
+  return {
+    state: st,
+    unlock(){
+      if(!ensure() || !ctx) return;
+      if(ctx.state === 'suspended') ctx.resume();
+      st.started = true;
+      if(st.music) startAmbient();
+    },
+    sfx(name){
+      if(!st.sfx || !st.started || !ensure()) return;
+      if(ctx.state !== 'running') return;
+      const f = SFX[name];
+      if(f){ try{ f(); }catch(e){} }
+    },
+    setMusic(v){
+      st.music = v;
+      try{ localStorage.setItem('yj_music', v?'1':'0'); }catch(e){}
+      if(!ctx) return;
+      musicBus.gain.setTargetAtTime(v?0.35:0, ctx.currentTime, 0.25);
+      if(v && st.started) startAmbient();
+    },
+    setSfx(v){
+      st.sfx = v;
+      try{ localStorage.setItem('yj_sfx', v?'1':'0'); }catch(e){}
+      if(ctx) sfxBus.gain.setTargetAtTime(v?0.7:0, ctx.currentTime, 0.1);
+    },
+    ambience(weather){
+      if(!ensure() || !st.started) return;
+      const rainy = weather && /雨/.test(weather.name);
+      if(!rainSrc){
+        rainSrc = ctx.createBufferSource(); rainSrc.buffer = noise(4,false); rainSrc.loop = true;
+        const bp = ctx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=2600; bp.Q.value=0.6;
+        rainGain = ctx.createGain(); rainGain.gain.value = 0;
+        rainSrc.connect(bp); bp.connect(rainGain); rainGain.connect(musicBus); rainSrc.start();
+      }
+      rainGain.gain.setTargetAtTime(rainy?0.10:0, ctx.currentTime, 1.5);
+    }
+  };
+})();
+
+function initSoundUI(){
+  const btn=$('sndBtn'), panel=$('sndPanel'), m=$('swMusic'), s=$('swSfx');
+  const paint = ()=>{
+    m.classList.toggle('on', Sound.state.music);
+    s.classList.toggle('on', Sound.state.sfx);
+    btn.classList.toggle('on', Sound.state.music || Sound.state.sfx);
+  };
+  paint();
+  btn.addEventListener('click', e=>{ e.stopPropagation(); panel.classList.toggle('show'); });
+  m.addEventListener('click', e=>{ e.stopPropagation(); Sound.setMusic(!Sound.state.music); paint(); });
+  s.addEventListener('click', e=>{ e.stopPropagation(); Sound.setSfx(!Sound.state.sfx); paint(); });
+  document.addEventListener('pointerdown', function once(){
+    Sound.unlock();
+    document.removeEventListener('pointerdown', once);
+  });
+  document.addEventListener('click', function once2(){
+    Sound.unlock();
+    document.removeEventListener('click', once2);
+  });
+}
+
 /* ---------- 启动 ---------- */
+initSoundUI();
 if(location.hash) document.body.classList.add('dev');
 
 function devCard(){
@@ -2148,6 +2527,10 @@ else if(location.hash==='#game'){
   S.weather={name:'大雪', temp:-6}; renderGame();
 }
 else if(location.hash==='#event'){ location.hash=''; }
+else if(location.hash==='#sound'){
+  intro(0);
+  setTimeout(()=>{ $('sndPanel').classList.add('show'); }, 60);
+}
 else { intro(0); }
 </script>
 </body>
