@@ -208,7 +208,25 @@
 <script>
 /* ============================================================
    余烬：最后十四天 — 原型 v0.2
-   数值改为「天数制」：食物/水 直接以「还能撑几天」显示
+
+   【给不写代码的人看的说明书】
+   这份文件里的顺序是：
+
+     ① 工具函数        —— 几个到处都要用的小工具
+     ② 插画 ART        —— 12 张 SVG 图，纯代码画的，不占网络
+     ③ 常量表          —— 身份、物资、天气、地点、行动卡
+     ④ 存档状态 S      —— 一局游戏的全部数字都装在 S 里
+     ⑤ 界面            —— 开场 / 选城市 / 选身份 / 采购 / 局内 / 结局
+     ⑥ 一天怎么过      —— beginDay 开始，nextDay 结束
+     ⑦ 事件表          —— 固定事件、随机事件、危机事件
+     ⑧ 算分与成绩卡    —— finishRun
+     ⑨ 声音            —— 用 Web Audio 现场合成，不下载音频文件
+
+   想改数值 → 搜 "settle" 或 "ITEM"
+   想改文案 → 直接搜那句话
+   想加事件 → 搜 "RANDOM_EVENTS"，照着旁边的事件复制一段
+
+   详细说明见同目录的「代码导读.md」
    ============================================================ */
 const $ = id => document.getElementById(id);
 const clamp = (v,a=0,b=100) => Math.max(a, Math.min(b, v));
@@ -387,9 +405,18 @@ function artHTML(key, cap){
   return `<div class="artwrap">${svg}${cap?`<span class="cap">${cap}</span>`:''}</div>`;
 }
 
-const END_DAY = 14;
+const END_DAY = 14;   // 一局多少天。改成 21 就是 21 天，代价是时间变长
 
-/* ---------- 身份 ---------- */
+/* ---------- 身份 ----------
+   每个身份 = 一句话 + 一个能力。
+   mods 里的数字就是能力本身：
+     heal:1.5      → 治疗效果 ×1.5
+     infect:0.7    → 感染增长速度 ×0.7
+     defense:2     → 开局据点防御 +2
+     hint:true     → 每天能看到明天的预告
+     food:1.3      → 搜刮到的食物 ×1.3
+     extraCard:true→ 每天多一张可选的行动卡
+   想调强弱，只改这些数字。 */
 const IDENTITIES = [
   {id:'medic', name:'退伍军医', line:'“我见过太多人死在等药的路上。”',
    perk:'治疗 +50% · 感染增速 -30%', mods:{heal:1.5, infect:0.7}},
@@ -403,7 +430,14 @@ const IDENTITIES = [
    perk:'每日多一个行动选择', mods:{extraCard:true}},
 ];
 
-/* ---------- 物资 ---------- */
+/* ---------- 物资 ----------
+   每一行就是商店里的一件商品：
+     id    内部代号（别改，代码里靠它认东西）
+     name  显示的名字
+     price 价格（美元）
+     kg    重量（公斤）
+     desc  商品下面的小字说明
+   改价格就改 price，改重量就改 kg。 */
 const ITEMS = [
   {id:'ration',  name:'压缩口粮', price:60,  kg:0.24, desc:'饱食 +100（约 2 天）'},
   {id:'water',   name:'瓶装水',   price:12,  kg:1.5,  desc:'口渴 +100（约 2 天）'},
@@ -445,17 +479,21 @@ const CARD_POOL = [
   {id:'trade',       t:'交易',         s:'威士忌换补给'},
 ];
 
-/* ---------- 状态 ---------- */
+/* ---------- 存档状态 ----------
+   整局游戏的所有数字都装在这个 S 里，随便什么时候读 S.xxx 就是当前值。
+   开新局时 newState() 会把它们全部重置成下面这些数。 */
 let S = {};
 function newState(){
   S = {
     city:'纽约', identity:null, day:1,
-    hp:100, sanity:100, infection:0, humanity:0,
-    hunger:50, thirst:50,            // 饱食 / 口渴（0-100）
-    defense:3, progress:0,
-    items:{}, wound:0, flags:{},
+    hp:100, sanity:100, infection:0, humanity:0,   // 生命 精神 感染 人性
+    hunger:50, thirst:50,            // 饱食 / 口渴（0-100，可以是负数）
+    defense:3, progress:0,           // 据点防御 / 撤离进度（满 3 就能上船）
+    items:{}, wound:0, flags:{},     // 背包 / 伤口数 / 剧情标记
     phase:'', weather:null, cards:[], hint:'',
     lastLog:'', quotePool:[], history:[], used:[]
+    // phase 是当前界面阶段：brief 选行动 / result 看结果 / event 事件 / supply 补给 / settle 结算
+    // used 是本局已经出现过的事件，防止重复
   };
 }
 newState();
@@ -845,7 +883,20 @@ const DAY_FLAVOR = [
   '你开始忘记今天是星期几。这好像已经不重要了。',
 ];
 
-/* ---------- 效果 ---------- */
+/* ---------- 效果 ----------
+   事件里写的 eff:{hp:-10, sanity:-5} 就是交给这个函数去执行。
+   它会照着键名一项项改 S 里的数，同时记下「生命 -10」这种标签，
+   好在结算面板上以彩色小方块显示出来。
+
+   能用的键：
+     hp / sanity / infection / humanity / hunger / thirst   → 直接加减
+     wound               → 加伤口，同时立刻感染 +10
+     defense / progress  → 据点防御 / 撤离进度
+     items:{medkit:1}    → 背包增减（负数就是消耗）
+     food / water        → 单位是「天」，内部按 2 天 = 1 份换算
+     lossPct:{food:0.5}  → 按百分比丢物资（危机事件专用）
+     wipe:['ration']     → 直接把某样东西清零（最狠的一种）
+     flag:'xxx'          → 记一个剧情标记，供后续事件判断 */
 function apply(eff){
   const tags=[];
   const add=(label,val,inv)=>{
@@ -1176,37 +1227,47 @@ function chooseEvent(i){
   renderGame();
 }
 
-/* ---------- 结算 ---------- */
+/* ---------- 每晚结算 ----------
+   这是整个游戏数值的核心，一晚上按下面顺序算一遍。
+   想调难度，基本都在这个函数里改数字。
+
+   第一步：三条基础消耗（每行一个数字，改它就行）
+   第二步：断粮断水的惩罚（血掉到 0 就是死）
+   第三步：冷（天气低于 3℃ 才触发，睡袋能减半，汽油能抵消）
+   第四步：伤口发炎（有伤口就感染 +12）
+   第五步：夜袭（概率随天数上升，防御和武器能减少伤害）
+   第六步：精神归零的惩罚
+   第七步：判断死没死 */
 function settle(){
   const tags=[]; const text=[];
-  S.hunger = Math.max(-100, S.hunger - 45);
-  S.thirst = Math.max(-100, S.thirst - 50);
-  S.sanity = clamp(S.sanity-4);
+  S.hunger = Math.max(-100, S.hunger - 45);   // 饱食每晚 -45
+  S.thirst = Math.max(-100, S.thirst - 50);   // 口渴每晚 -50
+  S.sanity = clamp(S.sanity-4);               // 精神每晚 -4
   tags.push({s:'饱食 -45'},{s:'口渴 -50'},{s:'精神 -4'});
 
-  if(S.hunger < 0){
+  if(S.hunger < 0){                            // 饿过头 → 掉血
     S.hp-=10; S.lastHit='饥饿';
     tags.push({s:'饥饿 生命 -10',cls:'down'});
     text.push('胃里像被一只手攥着。你躺在黑暗里，听着自己的心跳。');
   }
-  if(S.thirst < 0){
+  if(S.thirst < 0){                            // 渴过头 → 掉得更多
     S.hp-=15; S.lastHit='脱水';
     tags.push({s:'脱水 生命 -15',cls:'down'});
     text.push('嘴唇裂了。你舔了舔，尝到铁锈味。');
   }
 
-  if(S.weather.temp < 3){
-    const base = S.day>=10 ? 16 : 12;
-    const bag = (S.items.sleepbag||0)>0;
-    const need = bag ? 1 : 2;
+  if(S.weather.temp < 3){                      // 冷夜
+    const base = S.day>=10 ? 16 : 12;          // 第 10 天后更冷
+    const bag = (S.items.sleepbag||0)>0;       // 有没有睡袋
+    const need = bag ? 1 : 2;                  // 有睡袋只需 1 升汽油
     const fuel = S.items.fuel||0;
-    if(fuel >= need){
+    if(fuel >= need){                          // 烧汽油 → 完全不失温
       S.items.fuel -= need;
       if(S.items.fuel<=0) delete S.items.fuel;
       tags.push({s:`汽油 -${need}L`,cls:'down'});
       text.push('你烧了一点汽油取暖。味道很冲，但总比冷好。');
     } else {
-      const dmg = bag ? Math.ceil(base/2) : base;
+      const dmg = bag ? Math.ceil(base/2) : base;   // 没燃料就硬吃伤害，睡袋减半
       S.hp -= dmg; S.sanity -= 4; S.lastHit='失温';
       tags.push({s:`失温 生命 -${dmg}`,cls:'down'});
       text.push(bag ? '睡袋挡掉了一半的冷。剩下的一半，还是钻进了骨头里。'
@@ -2097,8 +2158,12 @@ function pickCrisis(){
    ============================================================ */
 function die(cause){ S.cause=cause; S.ending='dead'; finishRun(); }
 
+/* ---------- 结算这一局 ----------
+   判断结局 → 算总分 → 定评级 → 出成绩卡。 */
 function finishRun(){
-  const alive = S.day>END_DAY && S.hp>0;
+  const alive = S.day>END_DAY && S.hp>0;     // 活到第 15 天早上才算活下来
+
+  /* 三种结局：撤离成功 / 活着但没赶上船 / 死了 */
   let ending, endingName, bonus;
   if(alive && S.progress>=3){ ending='escape'; endingName = S.humanity>=20?'一起走的人':'一个人的撤离点'; bonus = S.humanity>=30?800:500; }
   else if(alive){ ending='missed'; endingName='错过最后一班船'; bonus=300; }
@@ -2107,8 +2172,16 @@ function finishRun(){
 
   const day = Math.min(S.day, END_DAY);
   const gap = END_DAY - day;                        // 差几天
+
+  /* 总分 = 天数×100 + 结局加成 + 人性×2 + 进度×80 + 剩余口粮×8 + 剩余水×8
+     想改分数权重，改这一行里的系数就行（数字越大这一项越重要） */
   const score = Math.round(day*100 + bonus + S.humanity*2 + S.progress*80 + (S.items.ration||0)*8 + (S.items.water||0)*8);
+
+  /* 「超过 xx% 的幸存者」—— 现在是用分数换算的假数据，
+     真上线时要接全服统计，否则会穿帮 */
   const pct = Math.max(3, Math.min(99, Math.round(16 + score/24)));
+
+  /* 两个评级：生存 S/A/B/C，人性 A/B/C/D */
   const surv = ending==='escape' ? (S.humanity>=30?'S':'A') : (alive?'B':'C');
   const hum  = S.humanity>=30?'A' : S.humanity>=0?'B' : S.humanity>=-30?'C':'D';
 
